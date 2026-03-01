@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import Markdown from 'react-markdown';
-import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
-import { 
-  Send, 
-  User, 
-  Bot, 
-  FileText, 
-  CheckCircle2, 
-  Loader2, 
+import React, { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import Markdown from "react-markdown";
+import { jsPDF } from "jspdf";
+import html2canvas from "html2canvas";
+import {
+  Send,
+  User,
+  Bot,
+  FileText,
+  CheckCircle2,
+  Loader2,
   ArrowRight,
   Briefcase,
   GraduationCap,
@@ -19,12 +19,12 @@ import {
   X,
   Plus,
   Download,
-  Palette
-} from 'lucide-react';
-import { sendMessage } from './services/gemini';
+  Palette,
+} from "lucide-react";
+import { sendMessage } from "./services/gemini";
 
 interface Message {
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   displayContent?: string;
 }
@@ -63,15 +63,23 @@ interface CoverLetterData {
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
-  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(null);
-  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>({});
-  const [uploadedFile, setUploadedFile] = useState<{ name: string; content: string } | null>(null);
-  const [brandingColor, setBrandingColor] = useState('#000000');
+  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(
+    null,
+  );
+  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>(
+    {},
+  );
+  const [uploadedFile, setUploadedFile] = useState<{
+    name: string;
+    content: string;
+  } | null>(null);
+  const [brandingColor, setBrandingColor] = useState("#000000");
   const [cvData, setCvData] = useState<CVData | null>(null);
-  const [coverLetterData, setCoverLetterData] = useState<CoverLetterData | null>(null);
+  const [coverLetterData, setCoverLetterData] =
+    useState<CoverLetterData | null>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -92,11 +100,19 @@ export default function App() {
     const startApp = async () => {
       setIsLoading(true);
       try {
-        const initialGreeting = await sendMessage("Start Phase 1. Greet me and request the necessary information (JD, website, LinkedIn, position).");
-        setMessages([{ role: 'assistant', content: initialGreeting }]);
+        const initialGreeting = await sendMessage(
+          "Start Phase 1. Greet me and request the necessary information (JD, website, LinkedIn, position).",
+        );
+        setMessages([{ role: "assistant", content: initialGreeting }]);
       } catch (error) {
         console.error("Error starting app:", error);
-        setMessages([{ role: 'assistant', content: "Sorry, I encountered an error starting the session. Please check your API key and try again." }]);
+        setMessages([
+          {
+            role: "assistant",
+            content:
+              "Sorry, I encountered an error starting the session. Please check your API key and try again.",
+          },
+        ]);
       } finally {
         setIsLoading(false);
       }
@@ -117,58 +133,97 @@ export default function App() {
     return null;
   };
 
-  const handleSend = async (customMessage?: string, displayMessage?: string) => {
+  const handleSend = async (
+    customMessage?: string,
+    displayMessage?: string,
+  ) => {
     const messageToSend = customMessage || input.trim();
     if (!messageToSend && !customMessage) return;
     if (isLoading) return;
 
-    if (!customMessage) setInput('');
-    
-    setMessages(prev => [...prev, { role: 'user', content: messageToSend, displayContent: displayMessage }]);
+    if (!customMessage) setInput("");
+
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: messageToSend, displayContent: displayMessage },
+    ]);
     setIsLoading(true);
 
     try {
       const response = await sendMessage(messageToSend);
-      
+
       // Check for Phase 2 questions
-      const questions = parseJsonBlock(response, 'json_questions');
+      const questions = parseJsonBlock(response, "json_questions");
       if (questions) {
         setPhase2Questions(questions);
       }
 
       // Check for CV and Cover Letter data
-      const cv = parseJsonBlock(response, 'json_cv');
+      const cv = parseJsonBlock(response, "json_cv");
       if (cv) setCvData(cv);
 
-      const cl = parseJsonBlock(response, 'json_cover_letter');
+      const cl = parseJsonBlock(response, "json_cover_letter");
       if (cl) setCoverLetterData(cl);
 
-      const branding = parseJsonBlock(response, 'json_branding');
+      const branding = parseJsonBlock(response, "json_branding");
       if (branding?.primaryColor) setBrandingColor(branding.primaryColor);
 
       // Clean response content for display
       let cleanContent = response;
-      cleanContent = cleanContent.replace(/```json_questions\n[\s\S]*?\n```/, "*Interactive questions generated below*");
-      cleanContent = cleanContent.replace(/```json_cv\n[\s\S]*?\n```/, "*CV data generated for PDF*");
-      cleanContent = cleanContent.replace(/```json_cover_letter\n[\s\S]*?\n```/, "*Cover Letter data generated for PDF*");
-      cleanContent = cleanContent.replace(/```json_branding\n[\s\S]*?\n```/, "*Brand color automatically identified*");
+      cleanContent = cleanContent.replace(
+        /```json_questions\n[\s\S]*?\n```/,
+        "*Interactive questions generated below*",
+      );
+      cleanContent = cleanContent.replace(
+        /```json_cv\n[\s\S]*?\n```/,
+        "*CV data generated for PDF*",
+      );
+      cleanContent = cleanContent.replace(
+        /```json_cover_letter\n[\s\S]*?\n```/,
+        "*Cover Letter data generated for PDF*",
+      );
+      cleanContent = cleanContent.replace(
+        /```json_branding\n[\s\S]*?\n```/,
+        "*Brand color automatically identified*",
+      );
 
-      setMessages(prev => [...prev, { role: 'assistant', content: cleanContent }]);
-      
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: cleanContent },
+      ]);
+
       // Heuristic to update steps based on content
       const lowerResponse = response.toLowerCase();
-      if (lowerResponse.includes("phase 2") || lowerResponse.includes("motivation")) {
+      if (
+        lowerResponse.includes("phase 2") ||
+        lowerResponse.includes("motivation")
+      ) {
         setCurrentStep(2);
-      } else if (lowerResponse.includes("phase 3") || lowerResponse.includes("cv tailoring")) {
+      } else if (
+        lowerResponse.includes("phase 3") ||
+        lowerResponse.includes("cv tailoring")
+      ) {
         setCurrentStep(3);
-      } else if (lowerResponse.includes("phase 4") || lowerResponse.includes("cover letter")) {
+      } else if (
+        lowerResponse.includes("phase 4") ||
+        lowerResponse.includes("cover letter")
+      ) {
         setCurrentStep(4);
-      } else if (lowerResponse.includes("phase 5") || lowerResponse.includes("branding")) {
+      } else if (
+        lowerResponse.includes("phase 5") ||
+        lowerResponse.includes("branding")
+      ) {
         setCurrentStep(5);
       }
     } catch (error) {
       console.error("Error sending message:", error);
-      setMessages(prev => [...prev, { role: 'assistant', content: "I'm sorry, I encountered an error processing your request." }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "I'm sorry, I encountered an error processing your request.",
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }
@@ -176,23 +231,31 @@ export default function App() {
 
   const handlePhase2Submit = () => {
     if (!phase2Questions) return;
-    
-    const formattedAnswers = phase2Questions.map(q => {
-      const answers = phase2Answers[q.id] || [];
-      return `Question: ${q.question}\nAnswer: ${answers.join(', ')}`;
-    }).join('\n\n');
+
+    const formattedAnswers = phase2Questions
+      .map((q) => {
+        const answers = phase2Answers[q.id] || [];
+        return `Question: ${q.question}\nAnswer: ${answers.join(", ")}`;
+      })
+      .join("\n\n");
 
     setPhase2Questions(null);
     setPhase2Answers({});
-    handleSend(`Here are my answers to your motivation questions:\n\n${formattedAnswers}`);
+    handleSend(
+      `Here are my answers to your motivation questions:\n\n${formattedAnswers}`,
+    );
   };
 
-  const handleOptionToggle = (questionId: string, option: string, allowMultiple: boolean) => {
-    setPhase2Answers(prev => {
+  const handleOptionToggle = (
+    questionId: string,
+    option: string,
+    allowMultiple: boolean,
+  ) => {
+    setPhase2Answers((prev) => {
       const current = prev[questionId] || [];
       if (allowMultiple) {
         if (current.includes(option)) {
-          return { ...prev, [questionId]: current.filter(o => o !== option) };
+          return { ...prev, [questionId]: current.filter((o) => o !== option) };
         } else {
           return { ...prev, [questionId]: [...current, option] };
         }
@@ -223,8 +286,11 @@ export default function App() {
   };
 
   const processFile = (file: File) => {
-    if (file.size > 500000) { // 500KB limit for text files
-      alert("File is too large. Please upload a smaller text file (max 500KB).");
+    if (file.size > 500000) {
+      // 500KB limit for text files
+      alert(
+        "File is too large. Please upload a smaller text file (max 500KB).",
+      );
       return;
     }
     const reader = new FileReader();
@@ -249,58 +315,110 @@ export default function App() {
     setUploadedFile(null);
     handleSend(
       `Here is my CV (File: ${name}):\n\n${content}`,
-      `📄 Uploaded CV: **${name}** (Content sent for analysis)`
+      `📄 Uploaded CV: **${name}** (Content sent for analysis)`,
     );
   };
 
-  const downloadPDF = async (ref: React.RefObject<HTMLDivElement | null>, filename: string) => {
-    if (!ref.current) {
-      console.error("Ref is null for", filename);
-      return;
-    }
+  const downloadPDF = async (
+    ref: React.RefObject<HTMLDivElement | null>,
+    filename: string,
+  ) => {
+    if (!ref.current) return;
     setIsGeneratingPDF(true);
-    try {
-      console.log("Attempting PDF generation for", filename);
-      
-      // Try server-side API first
-      const htmlContent = ref.current.outerHTML;
-      const response = await fetch('/api/pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ html: htmlContent, filename })
-      });
 
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
+    const htmlContent = `<!DOCTYPE html><html><head><style>
+    body { margin: 0; font-family: sans-serif; }
+    * { box-sizing: border-box; }
+  </style></head><body>${ref.current.outerHTML}</body></html>`;
+
+    try {
+      let pdfBlob: Blob | null = null;
+
+      // --- Attempt 1: PDFShift ---
+      try {
+        const pdfshiftRes = await fetch(
+          "https://api.pdfshift.io/v3/convert/pdf",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-API-Key": import.meta.env.PDFSHIFT_API_KEY,
+            },
+            body: JSON.stringify({
+              source: htmlContent,
+              format: "A4",
+              landscape: false,
+              use_print: false,
+              margin: { top: '15mm', right: '15mm', bottom: '15mm', left: '15mm' },
+            }),
+          },
+        );
+
+        if (pdfshiftRes.ok) {
+          pdfBlob = await pdfshiftRes.blob();
+        } else {
+          console.warn(
+            "PDFShift failed:",
+            pdfshiftRes.status,
+            await pdfshiftRes.text(),
+          );
+        }
+      } catch (pdfshiftErr) {
+        console.warn("PDFShift request error:", pdfshiftErr);
+      }
+
+      if (pdfBlob) {
+        const url = window.URL.createObjectURL(pdfBlob);
+        const a = document.createElement("a");
         a.href = url;
         a.download = `${filename}.pdf`;
         document.body.appendChild(a);
         a.click();
         window.URL.revokeObjectURL(url);
-        console.log("PDF generated via API");
+        document.body.removeChild(a);
       } else {
-        // Fallback to client-side generation
-        console.warn("API PDF generation failed or not configured, falling back to client-side");
+        // --- Attempt 2: html2canvas fallback ---
+        console.warn("Falling back to html2canvas...");
         const canvas = await html2canvas(ref.current, {
           scale: 2,
           useCORS: true,
-          logging: true,
-          backgroundColor: '#ffffff',
+          backgroundColor: "#ffffff",
           windowWidth: 1200,
+          onclone: (_doc, element) => {
+            element.querySelectorAll<HTMLElement>("*").forEach((el) => {
+              const style = window.getComputedStyle(el);
+              const props = [
+                "color",
+                "background-color",
+                "border-color",
+                "border-top-color",
+                "border-bottom-color",
+                "border-left-color",
+                "border-right-color",
+              ] as const;
+              props.forEach((prop) => {
+                const val = style.getPropertyValue(prop);
+                if (val?.includes("oklab") || val?.includes("oklch")) {
+                  el.style.setProperty(
+                    prop,
+                    prop.includes("background") ? "#ffffff" : "#000000",
+                  );
+                }
+              });
+            });
+          },
         });
-        const imgData = canvas.toDataURL('image/png');
+
+        const imgData = canvas.toDataURL("image/png");
         const pdf = new jsPDF({
-          orientation: 'portrait',
-          unit: 'mm',
-          format: 'a4'
+          orientation: "portrait",
+          unit: "mm",
+          format: "a4",
         });
         const pdfWidth = pdf.internal.pageSize.getWidth();
         const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
         pdf.save(`${filename}.pdf`);
-        console.log("PDF generated via client-side fallback");
       }
     } catch (error) {
       console.error("PDF generation failed", error);
@@ -311,11 +429,11 @@ export default function App() {
   };
 
   const steps = [
-    { id: 1, name: 'Research', icon: Globe },
-    { id: 2, name: 'Motivation', icon: Briefcase },
-    { id: 3, name: 'CV Tailoring', icon: FileText },
-    { id: 4, name: 'Cover Letter', icon: GraduationCap },
-    { id: 5, name: 'Branding', icon: Layout },
+    { id: 1, name: "Research", icon: Globe },
+    { id: 2, name: "Motivation", icon: Briefcase },
+    { id: 3, name: "CV Tailoring", icon: FileText },
+    { id: 4, name: "Cover Letter", icon: GraduationCap },
+    { id: 5, name: "Branding", icon: Layout },
   ];
 
   return (
@@ -323,23 +441,41 @@ export default function App() {
       {/* Hidden Printable Components - using absolute and opacity-0 for better capture */}
       <div className="absolute top-0 left-0 opacity-0 pointer-events-none -z-50 overflow-visible">
         {cvData && (
-          <div 
-            ref={cvPrintRef} 
+          <div
+            ref={cvPrintRef}
             className="w-[210mm] bg-white p-[20mm] text-black font-sans"
-            style={{ color: '#000' }}
+            style={{ color: "#000" }}
           >
-            <header className="border-b-2 pb-6 mb-8" style={{ borderColor: brandingColor }}>
-              <h1 className="text-4xl font-bold mb-2 uppercase tracking-tight" style={{ color: brandingColor }}>{cvData.name}</h1>
+            <header
+              className="border-b-2 pb-6 mb-8"
+              style={{ borderColor: brandingColor }}
+            >
+              <h1
+                className="text-4xl font-bold mb-2 uppercase tracking-tight"
+                style={{ color: brandingColor }}
+              >
+                {cvData.name}
+              </h1>
               <p className="text-sm opacity-70">{cvData.contact}</p>
             </header>
 
             <section className="mb-8">
-              <h2 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: brandingColor }}>Summary</h2>
+              <h2
+                className="text-xs font-bold uppercase tracking-widest mb-4"
+                style={{ color: brandingColor }}
+              >
+                Summary
+              </h2>
               <p className="text-sm leading-relaxed">{cvData.summary}</p>
             </section>
 
             <section className="mb-8">
-              <h2 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: brandingColor }}>Experience</h2>
+              <h2
+                className="text-xs font-bold uppercase tracking-widest mb-4"
+                style={{ color: brandingColor }}
+              >
+                Experience
+              </h2>
               <div className="space-y-6">
                 {cvData.experience.map((exp, i) => (
                   <div key={i}>
@@ -347,10 +483,14 @@ export default function App() {
                       <h3 className="text-sm font-bold">{exp.title}</h3>
                       <span className="text-xs opacity-50">{exp.period}</span>
                     </div>
-                    <p className="text-xs font-medium mb-2 opacity-70">{exp.company}</p>
+                    <p className="text-xs font-medium mb-2 opacity-70">
+                      {exp.company}
+                    </p>
                     <ul className="list-disc list-outside ml-4 space-y-1">
                       {exp.description.map((bullet, j) => (
-                        <li key={j} className="text-xs leading-relaxed">{bullet}</li>
+                        <li key={j} className="text-xs leading-relaxed">
+                          {bullet}
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -360,7 +500,12 @@ export default function App() {
 
             <div className="grid grid-cols-2 gap-12">
               <section>
-                <h2 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: brandingColor }}>Education</h2>
+                <h2
+                  className="text-xs font-bold uppercase tracking-widest mb-4"
+                  style={{ color: brandingColor }}
+                >
+                  Education
+                </h2>
                 <div className="space-y-4">
                   {cvData.education.map((edu, i) => (
                     <div key={i}>
@@ -372,10 +517,20 @@ export default function App() {
                 </div>
               </section>
               <section>
-                <h2 className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: brandingColor }}>Skills</h2>
+                <h2
+                  className="text-xs font-bold uppercase tracking-widest mb-4"
+                  style={{ color: brandingColor }}
+                >
+                  Skills
+                </h2>
                 <div className="flex flex-wrap gap-2">
                   {cvData.skills.map((skill, i) => (
-                    <span key={i} className="text-[10px] px-2 py-1 bg-black/5 rounded">{skill}</span>
+                    <span
+                      key={i}
+                      className="text-[10px] px-2 py-1 bg-black/5 rounded"
+                    >
+                      {skill}
+                    </span>
                   ))}
                 </div>
               </section>
@@ -384,8 +539,8 @@ export default function App() {
         )}
 
         {coverLetterData && (
-          <div 
-            ref={clPrintRef} 
+          <div
+            ref={clPrintRef}
             className="w-[210mm] min-h-[297mm] bg-white p-[30mm] text-black font-sans"
           >
             <div className="mb-12">
@@ -396,8 +551,13 @@ export default function App() {
             <div className="markdown-body">
               <Markdown>{coverLetterData.content}</Markdown>
             </div>
-            <div className="mt-12 pt-8 border-t" style={{ borderColor: brandingColor }}>
-              <p className="text-sm font-bold" style={{ color: brandingColor }}>{cvData?.name || 'Applicant'}</p>
+            <div
+              className="mt-12 pt-8 border-t"
+              style={{ borderColor: brandingColor }}
+            >
+              <p className="text-sm font-bold" style={{ color: brandingColor }}>
+                {cvData?.name || "Applicant"}
+              </p>
             </div>
           </div>
         )}
@@ -410,22 +570,32 @@ export default function App() {
             <Briefcase size={20} />
           </div>
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">Finnish Career Consultant</h1>
-            <p className="text-[10px] text-black/40 font-bold uppercase tracking-wider">Expert Guidance for Finland</p>
+            <h1 className="text-lg font-semibold tracking-tight">
+              Finnish Career Consultant
+            </h1>
+            <p className="text-[10px] text-black/40 font-bold uppercase tracking-wider">
+              Expert Guidance for Finland
+            </p>
           </div>
         </div>
-        
+
         {/* Progress Tracker */}
         <div className="hidden md:flex items-center gap-4">
           {steps.map((step, idx) => (
             <React.Fragment key={step.id}>
-              <div className={`flex items-center gap-2 ${currentStep >= step.id ? 'text-black' : 'text-black/30'}`}>
-                <div className={`w-6 h-6 rounded-full border flex items-center justify-center text-[10px] font-bold transition-colors ${currentStep >= step.id ? 'bg-black text-white border-black' : 'border-black/20'}`}>
+              <div
+                className={`flex items-center gap-2 ${currentStep >= step.id ? "text-black" : "text-black/30"}`}
+              >
+                <div
+                  className={`w-6 h-6 rounded-full border flex items-center justify-center text-[10px] font-bold transition-colors ${currentStep >= step.id ? "bg-black text-white border-black" : "border-black/20"}`}
+                >
                   {currentStep > step.id ? <CheckCircle2 size={12} /> : step.id}
                 </div>
                 <span className="text-xs font-medium">{step.name}</span>
               </div>
-              {idx < steps.length - 1 && <div className="w-4 h-[1px] bg-black/10" />}
+              {idx < steps.length - 1 && (
+                <div className="w-4 h-[1px] bg-black/10" />
+              )}
             </React.Fragment>
           ))}
         </div>
@@ -442,14 +612,24 @@ export default function App() {
                   key={idx}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                 >
-                  <div className={`flex gap-3 max-w-[85%] ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${msg.role === 'user' ? 'bg-black text-white' : 'bg-[#f0f0f0] text-black'}`}>
-                      {msg.role === 'user' ? <User size={16} /> : <Bot size={16} />}
+                  <div
+                    className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : ""}`}
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${msg.role === "user" ? "bg-black text-white" : "bg-[#f0f0f0] text-black"}`}
+                    >
+                      {msg.role === "user" ? (
+                        <User size={16} />
+                      ) : (
+                        <Bot size={16} />
+                      )}
                     </div>
-                    <div className={`p-4 rounded-2xl text-sm leading-relaxed ${msg.role === 'user' ? 'bg-black text-white rounded-tr-none' : 'bg-[#f8f8f8] border border-black/5 rounded-tl-none'}`}>
-                      {msg.role === 'user' ? (
+                    <div
+                      className={`p-4 rounded-2xl text-sm leading-relaxed ${msg.role === "user" ? "bg-black text-white rounded-tr-none" : "bg-[#f8f8f8] border border-black/5 rounded-tl-none"}`}
+                    >
+                      {msg.role === "user" ? (
                         <div className="whitespace-pre-wrap">
                           {msg.displayContent ? (
                             <Markdown>{msg.displayContent}</Markdown>
@@ -479,22 +659,34 @@ export default function App() {
                   <div className="p-2 bg-black text-white rounded-lg">
                     <Briefcase size={18} />
                   </div>
-                  <h3 className="font-semibold text-base">Motivation Discovery</h3>
+                  <h3 className="font-semibold text-base">
+                    Motivation Discovery
+                  </h3>
                 </div>
                 {phase2Questions.map((q) => (
                   <div key={q.id} className="space-y-3">
-                    <p className="text-sm font-medium text-black/80">{q.question}</p>
+                    <p className="text-sm font-medium text-black/80">
+                      {q.question}
+                    </p>
                     <div className="flex flex-wrap gap-2">
                       {q.options.map((option) => {
-                        const isSelected = (phase2Answers[q.id] || []).includes(option);
+                        const isSelected = (phase2Answers[q.id] || []).includes(
+                          option,
+                        );
                         return (
                           <button
                             key={option}
-                            onClick={() => handleOptionToggle(q.id, option, !!q.allowMultiple)}
+                            onClick={() =>
+                              handleOptionToggle(
+                                q.id,
+                                option,
+                                !!q.allowMultiple,
+                              )
+                            }
                             className={`px-4 py-2 rounded-xl text-xs font-medium transition-all border ${
-                              isSelected 
-                                ? 'bg-black text-white border-black' 
-                                : 'bg-white text-black/60 border-black/5 hover:border-black/20'
+                              isSelected
+                                ? "bg-black text-white border-black"
+                                : "bg-white text-black/60 border-black/5 hover:border-black/20"
                             }`}
                           >
                             {option}
@@ -506,7 +698,9 @@ export default function App() {
                 ))}
                 <button
                   onClick={handlePhase2Submit}
-                  disabled={Object.keys(phase2Answers).length < phase2Questions.length}
+                  disabled={
+                    Object.keys(phase2Answers).length < phase2Questions.length
+                  }
                   className="w-full bg-black text-white py-3 rounded-2xl text-sm font-bold hover:bg-black/80 transition-colors disabled:opacity-30"
                 >
                   Submit Answers
@@ -515,39 +709,51 @@ export default function App() {
             )}
 
             {/* Phase 3 File Upload Component */}
-            {currentStep === 3 && !uploadedFile && !messages.some(m => m.role === 'user' && m.content.includes('Here is my CV')) && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={`border-2 border-dashed rounded-3xl p-10 text-center space-y-4 transition-all cursor-pointer ${
-                  isDragging 
-                    ? 'border-black bg-black/5 scale-[1.02]' 
-                    : 'border-black/10 hover:border-black/20'
-                }`}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  className="hidden" 
-                  onChange={handleFileUpload}
-                  accept=".txt,.md"
-                />
-                <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto transition-colors ${
-                  isDragging ? 'bg-black text-white' : 'bg-black/5 text-black/40'
-                }`}>
-                  <Upload size={32} />
-                </div>
-                <div>
-                  <p className="text-base font-semibold">Drop your CV here</p>
-                  <p className="text-xs text-black/40 mt-1">or click to browse from your computer</p>
-                  <p className="text-[10px] text-black/30 mt-4 uppercase tracking-widest font-bold">Supports .txt, .md</p>
-                </div>
-              </motion.div>
-            )}
+            {currentStep === 3 &&
+              !uploadedFile &&
+              !messages.some(
+                (m) => m.role === "user" && m.content.includes("Here is my CV"),
+              ) && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={`border-2 border-dashed rounded-3xl p-10 text-center space-y-4 transition-all cursor-pointer ${
+                    isDragging
+                      ? "border-black bg-black/5 scale-[1.02]"
+                      : "border-black/10 hover:border-black/20"
+                  }`}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    className="hidden"
+                    onChange={handleFileUpload}
+                    accept=".txt,.md"
+                  />
+                  <div
+                    className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto transition-colors ${
+                      isDragging
+                        ? "bg-black text-white"
+                        : "bg-black/5 text-black/40"
+                    }`}
+                  >
+                    <Upload size={32} />
+                  </div>
+                  <div>
+                    <p className="text-base font-semibold">Drop your CV here</p>
+                    <p className="text-xs text-black/40 mt-1">
+                      or click to browse from your computer
+                    </p>
+                    <p className="text-[10px] text-black/30 mt-4 uppercase tracking-widest font-bold">
+                      Supports .txt, .md
+                    </p>
+                  </div>
+                </motion.div>
+              )}
 
             {uploadedFile && (
               <motion.div
@@ -561,28 +767,30 @@ export default function App() {
                       <FileText size={24} />
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-emerald-900">{uploadedFile.name}</p>
+                      <p className="text-sm font-bold text-emerald-900">
+                        {uploadedFile.name}
+                      </p>
                       <p className="text-xs text-emerald-600 flex items-center gap-1">
                         <CheckCircle2 size={12} /> File uploaded successfully
                       </p>
                     </div>
                   </div>
-                  <button 
+                  <button
                     onClick={() => setUploadedFile(null)}
                     className="p-2 hover:bg-emerald-100 text-emerald-600 rounded-lg transition-colors"
                   >
                     <X size={20} />
                   </button>
                 </div>
-                
+
                 <div className="flex gap-3 pt-2">
-                  <button 
+                  <button
                     onClick={handleFileSubmit}
                     className="flex-1 bg-emerald-600 text-white py-3 rounded-2xl text-sm font-bold hover:bg-emerald-700 transition-colors shadow-lg shadow-emerald-600/20"
                   >
                     Analyze CV for Tailoring
                   </button>
-                  <button 
+                  <button
                     onClick={() => setUploadedFile(null)}
                     className="px-6 bg-white text-emerald-600 border border-emerald-200 py-3 rounded-2xl text-sm font-bold hover:bg-emerald-50 transition-colors"
                   >
@@ -605,24 +813,30 @@ export default function App() {
                       <Palette size={24} />
                     </div>
                     <div>
-                      <h3 className="text-lg font-bold">Branding & PDF Export</h3>
-                      <p className="text-sm text-black/40">Customize and generate your professional documents</p>
+                      <h3 className="text-lg font-bold">
+                        Branding & PDF Export
+                      </h3>
+                      <p className="text-sm text-black/40">
+                        Customize and generate your professional documents
+                      </p>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <label className="text-xs font-bold uppercase tracking-widest text-black/40">Branding Color</label>
+                  <label className="text-xs font-bold uppercase tracking-widest text-black/40">
+                    Branding Color
+                  </label>
                   <div className="flex items-center gap-4">
-                    <input 
-                      type="color" 
+                    <input
+                      type="color"
                       value={brandingColor}
                       onChange={(e) => setBrandingColor(e.target.value)}
                       className="w-12 h-12 rounded-xl border-none cursor-pointer overflow-hidden"
                     />
                     <div className="flex-1">
-                      <input 
-                        type="text" 
+                      <input
+                        type="text"
                         value={brandingColor}
                         onChange={(e) => setBrandingColor(e.target.value)}
                         className="w-full bg-[#f5f5f5] border-none rounded-xl px-4 py-2 text-sm font-mono focus:ring-2 focus:ring-black/5 outline-none"
@@ -634,21 +848,39 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
                   {cvData && (
                     <button
-                      onClick={() => downloadPDF(cvPrintRef, `${cvData.name.replace(/\s+/g, '_')}_CV`)}
+                      onClick={() =>
+                        downloadPDF(
+                          cvPrintRef,
+                          `${cvData.name.replace(/\s+/g, "_")}_CV`,
+                        )
+                      }
                       disabled={isGeneratingPDF}
                       className="flex items-center justify-center gap-3 bg-black text-white py-4 rounded-2xl text-sm font-bold hover:bg-black/80 transition-all disabled:opacity-30"
                     >
-                      {isGeneratingPDF ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
+                      {isGeneratingPDF ? (
+                        <Loader2 className="animate-spin" size={18} />
+                      ) : (
+                        <Download size={18} />
+                      )}
                       Download Tailored CV
                     </button>
                   )}
                   {coverLetterData && (
                     <button
-                      onClick={() => downloadPDF(clPrintRef, `${cvData?.name.replace(/\s+/g, '_') || 'Applicant'}_Cover_Letter`)}
+                      onClick={() =>
+                        downloadPDF(
+                          clPrintRef,
+                          `${cvData?.name.replace(/\s+/g, "_") || "Applicant"}_Cover_Letter`,
+                        )
+                      }
                       disabled={isGeneratingPDF}
                       className="flex items-center justify-center gap-3 bg-white text-black border-2 border-black py-4 rounded-2xl text-sm font-bold hover:bg-black/5 transition-all disabled:opacity-30"
                     >
-                      {isGeneratingPDF ? <Loader2 className="animate-spin" size={18} /> : <Download size={18} />}
+                      {isGeneratingPDF ? (
+                        <Loader2 className="animate-spin" size={18} />
+                      ) : (
+                        <Download size={18} />
+                      )}
                       Download Cover Letter
                     </button>
                   )}
@@ -674,9 +906,18 @@ export default function App() {
                   </div>
                   <div className="p-4 rounded-2xl bg-[#f8f8f8] border border-black/5 rounded-tl-none">
                     <div className="flex gap-1">
-                      <span className="w-1.5 h-1.5 bg-black/20 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <span className="w-1.5 h-1.5 bg-black/20 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <span className="w-1.5 h-1.5 bg-black/20 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                      <span
+                        className="w-1.5 h-1.5 bg-black/20 rounded-full animate-bounce"
+                        style={{ animationDelay: "0ms" }}
+                      />
+                      <span
+                        className="w-1.5 h-1.5 bg-black/20 rounded-full animate-bounce"
+                        style={{ animationDelay: "150ms" }}
+                      />
+                      <span
+                        className="w-1.5 h-1.5 bg-black/20 rounded-full animate-bounce"
+                        style={{ animationDelay: "300ms" }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -687,8 +928,11 @@ export default function App() {
 
           {/* Input Area */}
           <div className="p-4 border-t border-black/5 bg-white">
-            <form 
-              onSubmit={(e) => { e.preventDefault(); handleSend(); }}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
+              }}
               className="relative flex items-center"
             >
               <input
@@ -724,7 +968,8 @@ export default function App() {
               <h3 className="text-sm font-semibold">Finnish Style</h3>
             </div>
             <p className="text-xs text-black/60 leading-relaxed">
-              Minimal, factual, and modest. We avoid American-style self-promotion to align with local culture.
+              Minimal, factual, and modest. We avoid American-style
+              self-promotion to align with local culture.
             </p>
           </div>
           <div className="bg-white p-5 rounded-2xl border border-black/5 shadow-sm">
@@ -735,7 +980,8 @@ export default function App() {
               <h3 className="text-sm font-semibold">ATS Optimized</h3>
             </div>
             <p className="text-xs text-black/60 leading-relaxed">
-              Naturally integrated keywords from the Job Description to ensure your CV passes automated filters.
+              Naturally integrated keywords from the Job Description to ensure
+              your CV passes automated filters.
             </p>
           </div>
           <div className="bg-white p-5 rounded-2xl border border-black/5 shadow-sm">
@@ -746,7 +992,8 @@ export default function App() {
               <h3 className="text-sm font-semibold">Step-by-Step</h3>
             </div>
             <p className="text-xs text-black/60 leading-relaxed">
-              We guide you through research, motivation, CV tailoring, and cover letter creation in sequence.
+              We guide you through research, motivation, CV tailoring, and cover
+              letter creation in sequence.
             </p>
           </div>
         </div>

@@ -33,10 +33,9 @@ PHASE 1 - RESEARCH & DATA COLLECTION
 Step 1: Ask me for the following information before doing anything else.
 
 Ask me to provide:
-1. The Job Description (JD) - full text
-2. The company website URL
-3. The company's LinkedIn page (if available)
-4. The specific position title I am applying for
+1. The Job Description (JD) - full text or Job Description URL
+2. The company's LinkedIn page (if available)
+3. The specific position title I am applying for
 
 Once I provide these, analyze and extract:
 - Tech stack mentioned in the JD
