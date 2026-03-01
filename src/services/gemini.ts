@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type, GenerateContentResponse } from "@google/genai";
+import { GoogleGenAI, Type, GenerateContentResponse, Content } from "@google/genai";
 
 const apiKey = process.env.GEMINI_API_KEY;
 const ai = new GoogleGenAI({ apiKey: apiKey || "" });
@@ -44,8 +44,17 @@ Once I provide these, analyze and extract:
 - Soft skills emphasized
 - Company culture signals (flat structure, autonomy, ownership, innovation, sustainability, team-driven, etc.)
 - Company values and mission from their website
+- **Brand Identity**: Identify the company's primary brand color (hex code) from their website or common knowledge.
 
 Present your findings clearly so I understand the company like an insider before we write a single word.
+
+CRITICAL: In Phase 1, you MUST also provide the identified brand color in a structured JSON format within a code block labeled \`\`\`json_branding.
+Example:
+\`\`\`json_branding
+{
+  "primaryColor": "#0055A4"
+}
+\`\`\`
 
 ---
 
@@ -185,14 +194,70 @@ FINNISH JOB APPLICATION PRINCIPLES (apply throughout):
 - Show long-term commitment signals where appropriate
 - For student/junior roles: emphasize eagerness to learn and contribute technically`;
 
-export const chat = ai.chats.create({
-  model: "gemini-3-flash-preview",
-  config: {
-    systemInstruction: SYSTEM_INSTRUCTION,
-  },
-});
+let chatHistory: Content[] = [];
+const MAX_HISTORY_MESSAGES = 20; // Keep last 20 messages to stay within limits
+const MAX_MESSAGE_CHARS = 30000; // Roughly 7.5k - 10k tokens, well within 1M limit
 
 export async function sendMessage(message: string): Promise<string> {
-  const response: GenerateContentResponse = await chat.sendMessage({ message });
-  return response.text || "";
+  // Truncate message if it's too long
+  const truncatedMessage = message.length > MAX_MESSAGE_CHARS 
+    ? message.substring(0, MAX_MESSAGE_CHARS) + "... [Content truncated due to length]"
+    : message;
+
+  // Add user message to history
+  chatHistory.push({
+    role: "user",
+    parts: [{ text: truncatedMessage }]
+  });
+
+  // Trim history if it's too long
+  if (chatHistory.length > MAX_HISTORY_MESSAGES) {
+    chatHistory = chatHistory.slice(-MAX_HISTORY_MESSAGES);
+  }
+
+  try {
+    const response: GenerateContentResponse = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: chatHistory,
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+      },
+    });
+
+    const responseText = response.text || "";
+    
+    // Add assistant response to history
+    chatHistory.push({
+      role: "model",
+      parts: [{ text: responseText }]
+    });
+
+    return responseText;
+  } catch (error) {
+    console.error("Gemini API Error:", error);
+    // If it's a token limit error, try clearing history and retrying once
+    const errorStr = JSON.stringify(error);
+    if (errorStr.includes("token count exceeds") || errorStr.includes("400")) {
+      chatHistory = [{
+        role: "user",
+        parts: [{ text: truncatedMessage }]
+      }];
+      
+      const retryResponse: GenerateContentResponse = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: chatHistory,
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+        },
+      });
+      
+      const retryText = retryResponse.text || "";
+      chatHistory.push({
+        role: "model",
+        parts: [{ text: retryText }]
+      });
+      return retryText;
+    }
+    throw error;
+  }
 }

@@ -26,6 +26,7 @@ import { sendMessage } from './services/gemini';
 interface Message {
   role: 'user' | 'assistant';
   content: string;
+  displayContent?: string;
 }
 
 interface Question {
@@ -116,14 +117,14 @@ export default function App() {
     return null;
   };
 
-  const handleSend = async (customMessage?: string) => {
+  const handleSend = async (customMessage?: string, displayMessage?: string) => {
     const messageToSend = customMessage || input.trim();
     if (!messageToSend && !customMessage) return;
     if (isLoading) return;
 
     if (!customMessage) setInput('');
     
-    setMessages(prev => [...prev, { role: 'user', content: messageToSend }]);
+    setMessages(prev => [...prev, { role: 'user', content: messageToSend, displayContent: displayMessage }]);
     setIsLoading(true);
 
     try {
@@ -142,11 +143,15 @@ export default function App() {
       const cl = parseJsonBlock(response, 'json_cover_letter');
       if (cl) setCoverLetterData(cl);
 
+      const branding = parseJsonBlock(response, 'json_branding');
+      if (branding?.primaryColor) setBrandingColor(branding.primaryColor);
+
       // Clean response content for display
       let cleanContent = response;
       cleanContent = cleanContent.replace(/```json_questions\n[\s\S]*?\n```/, "*Interactive questions generated below*");
       cleanContent = cleanContent.replace(/```json_cv\n[\s\S]*?\n```/, "*CV data generated for PDF*");
       cleanContent = cleanContent.replace(/```json_cover_letter\n[\s\S]*?\n```/, "*Cover Letter data generated for PDF*");
+      cleanContent = cleanContent.replace(/```json_branding\n[\s\S]*?\n```/, "*Brand color automatically identified*");
 
       setMessages(prev => [...prev, { role: 'assistant', content: cleanContent }]);
       
@@ -218,6 +223,10 @@ export default function App() {
   };
 
   const processFile = (file: File) => {
+    if (file.size > 500000) { // 500KB limit for text files
+      alert("File is too large. Please upload a smaller text file (max 500KB).");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = event.target?.result as string;
@@ -238,26 +247,64 @@ export default function App() {
     const content = uploadedFile.content;
     const name = uploadedFile.name;
     setUploadedFile(null);
-    handleSend(`Here is my CV (File: ${name}):\n\n${content}`);
+    handleSend(
+      `Here is my CV (File: ${name}):\n\n${content}`,
+      `📄 Uploaded CV: **${name}** (Content sent for analysis)`
+    );
   };
 
-  const downloadPDF = async (ref: React.RefObject<HTMLDivElement>, filename: string) => {
-    if (!ref.current) return;
+  const downloadPDF = async (ref: React.RefObject<HTMLDivElement | null>, filename: string) => {
+    if (!ref.current) {
+      console.error("Ref is null for", filename);
+      return;
+    }
     setIsGeneratingPDF(true);
     try {
-      const canvas = await html2canvas(ref.current, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
+      console.log("Attempting PDF generation for", filename);
+      
+      // Try server-side API first
+      const htmlContent = ref.current.outerHTML;
+      const response = await fetch('/api/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ html: htmlContent, filename })
       });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`${filename}.pdf`);
+
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filename}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        console.log("PDF generated via API");
+      } else {
+        // Fallback to client-side generation
+        console.warn("API PDF generation failed or not configured, falling back to client-side");
+        const canvas = await html2canvas(ref.current, {
+          scale: 2,
+          useCORS: true,
+          logging: true,
+          backgroundColor: '#ffffff',
+          windowWidth: 1200,
+        });
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4'
+        });
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`${filename}.pdf`);
+        console.log("PDF generated via client-side fallback");
+      }
     } catch (error) {
       console.error("PDF generation failed", error);
+      alert("Failed to generate PDF. Please try again.");
     } finally {
       setIsGeneratingPDF(false);
     }
@@ -273,12 +320,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#f5f5f5] text-[#1a1a1a] font-sans flex flex-col">
-      {/* Hidden Printable Components */}
-      <div className="fixed left-[-9999px] top-0">
+      {/* Hidden Printable Components - using absolute and opacity-0 for better capture */}
+      <div className="absolute top-0 left-0 opacity-0 pointer-events-none -z-50 overflow-visible">
         {cvData && (
           <div 
             ref={cvPrintRef} 
-            className="w-[210mm] min-h-[297mm] bg-white p-[20mm] text-black font-sans"
+            className="w-[210mm] bg-white p-[20mm] text-black font-sans"
             style={{ color: '#000' }}
           >
             <header className="border-b-2 pb-6 mb-8" style={{ borderColor: brandingColor }}>
@@ -403,7 +450,13 @@ export default function App() {
                     </div>
                     <div className={`p-4 rounded-2xl text-sm leading-relaxed ${msg.role === 'user' ? 'bg-black text-white rounded-tr-none' : 'bg-[#f8f8f8] border border-black/5 rounded-tl-none'}`}>
                       {msg.role === 'user' ? (
-                        <div className="whitespace-pre-wrap">{msg.content}</div>
+                        <div className="whitespace-pre-wrap">
+                          {msg.displayContent ? (
+                            <Markdown>{msg.displayContent}</Markdown>
+                          ) : (
+                            msg.content
+                          )}
+                        </div>
                       ) : (
                         <div className="markdown-body">
                           <Markdown>{msg.content}</Markdown>
@@ -645,6 +698,7 @@ export default function App() {
                 placeholder="Type your message here..."
                 className="w-full bg-[#f5f5f5] border-none rounded-2xl py-4 pl-6 pr-14 text-sm focus:ring-2 focus:ring-black/5 transition-all outline-none"
                 disabled={isLoading}
+                maxLength={10000}
               />
               <button
                 type="submit"

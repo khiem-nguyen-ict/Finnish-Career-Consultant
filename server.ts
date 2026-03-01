@@ -7,8 +7,44 @@ async function startServer() {
   const PORT = 3000;
 
   // API routes
+  app.use(express.json({ limit: '10mb' }));
+
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", message: "Finnish Career Consultant Backend is running" });
+  });
+
+  app.post("/api/pdf", async (req, res) => {
+    const { html, filename } = req.body;
+    const apiKey = process.env.PDFSHIFT_API_KEY;
+
+    if (!apiKey) {
+      return res.status(500).json({ error: "PDFSHIFT_API_KEY is not configured on the server." });
+    }
+
+    try {
+      const axios = (await import("axios")).default;
+      const response = await axios.post(
+        "https://api.pdfshift.io/v3/convert/pdf",
+        {
+          source: html,
+          sandbox: true, // Use sandbox for free testing if needed
+        },
+        {
+          auth: {
+            username: apiKey,
+            password: "",
+          },
+          responseType: "arraybuffer",
+        }
+      );
+
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename=${filename}.pdf`);
+      res.send(response.data);
+    } catch (error: any) {
+      console.error("PDFShift Error:", error.response?.data || error.message);
+      res.status(500).json({ error: "Failed to generate PDF via API" });
+    }
   });
 
   // Vite middleware for development
