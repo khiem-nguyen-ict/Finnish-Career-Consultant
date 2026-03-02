@@ -21,7 +21,7 @@ body {
 }
 
 div.logo {
-    background: url(./favicon-64.png) center / cover no-repeat
+    background: url(../favicon-64.png) center / cover no-repeat
 }
 
 /* Custom Scrollbar */

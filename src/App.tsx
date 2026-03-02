@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import { AnimatePresence } from "motion/react";
-import Markdown from "react-markdown";
 import { Send, Briefcase } from "lucide-react";
 
 // Types
@@ -22,34 +21,37 @@ import { Phase2Questions } from "./components/Phase2Questions";
 import { FileUploadArea } from "./components/FileUploadArea";
 import { BrandingPanel } from "./components/BrandingPanel";
 import { InfoCards } from "./components/InfoCards";
+import { PrintableCV } from "./components/PrintableCV";
+import { PrintableCoverLetter } from "./components/PrintableCoverLetter";
 
-// Service (unchanged)
+// Service
 import {
   sendMessage,
   getCurrentPhase,
   markMotivationAnswered,
 } from "./services/gemini";
-import { PrintableCV } from "./components/PrintableCV";
-import { PrintableCoverLetter } from "./components/PrintableCoverLetter";
 
-export default function App() {
+// ─── Props ────────────────────────────────────────────────────────────────────
+interface AppProps {
+  initialPayload?: string;
+}
+
+export default function App({ initialPayload }: AppProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
 
-  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(
-    null,
-  );
-  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>(
-    {},
-  );
+  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(null);
+  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>({});
 
   const [brandingColor, setBrandingColor] = useState("#000000");
   const [cvData, setCvData] = useState<CVData | null>(null);
-  const [coverLetterData, setCoverLetterData] =
-    useState<CoverLetterData | null>(null);
+  const [coverLetterData, setCoverLetterData] = useState<CoverLetterData | null>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+
+  // Track whether the initial payload has been fired
+  const initialPayloadFiredRef = useRef(false);
 
   // Scroll
   const messagesEndRef = useScrollToBottom([messages, phase2Questions]);
@@ -70,51 +72,6 @@ export default function App() {
   // Hidden printable refs
   const cvPrintRef = useRef<HTMLDivElement>(null);
   const clPrintRef = useRef<HTMLDivElement>(null);
-
-  // ─── Extension transfer listener ────────────────────────────────────────────
-  // Buffer payload if it arrives before the greeting has finished loading
-  const [pendingExtensionPayload, setPendingExtensionPayload] = useState<
-    string | null
-  >(null);
-
-  // 1. Listen for the postMessage from the content script
-  useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      console.log("📩 window message received:", event.origin, event.data); // ← add this first line
-
-      if (event.origin !== window.location.origin) return;
-      if (event.data?.type !== "CV_TAILOR_TRANSFER") return;
-
-      const payload = event.data.payload as string;
-      if (!payload?.trim()) return;
-
-      if (
-        !confirm(
-          "We've received your request via MatchLens. Would you like to continue?",
-        )
-      )
-        return;
-
-      setTimeout(() => {
-        setPendingExtensionPayload(payload);
-      }, 2000);
-    };
-
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
-
-  // 2. Fire once loading is done and a payload is waiting
-  useEffect(() => {
-    if (!pendingExtensionPayload) return;
-    if (isLoading) return;
-
-    handleSend(
-      pendingExtensionPayload,
-      "📋 Data received from the Chrome Extension MatchLens",
-    );
-    setPendingExtensionPayload(null);
-  }, [pendingExtensionPayload, isLoading]);
 
   // ─── Initial greeting ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -139,6 +96,20 @@ export default function App() {
     };
     startApp();
   }, []);
+
+  // ─── Fire initialPayload once greeting finishes loading ───────────────────────
+  useEffect(() => {
+    if (!initialPayload) return;
+    if (isLoading) return;
+    if (messages.length === 0) return; // greeting not yet received
+    if (initialPayloadFiredRef.current) return; // already fired
+
+    initialPayloadFiredRef.current = true;
+    handleSend(
+      initialPayload,
+      "📋 Data received from the Chrome Extension MatchLens",
+    );
+  }, [initialPayload, isLoading, messages.length]);
 
   // ─── Send message ─────────────────────────────────────────────────────────────
   const handleSend = async (
@@ -307,7 +278,6 @@ export default function App() {
       {/* ── Hidden printable elements ─────────────────────────────────────────── */}
       <div className="absolute top-0 left-0 opacity-0 pointer-events-none -z-50 overflow-visible">
         {cvData && <PrintableCV {...{ cvData, cvPrintRef, brandingColor }} />}
-
         {coverLetterData && (
           <PrintableCoverLetter
             {...{ cvData, coverLetterData, clPrintRef, brandingColor }}
@@ -318,9 +288,7 @@ export default function App() {
       {/* ── Header ────────────────────────────────────────────────────────────── */}
       <header className="bg-white border-b border-black/5 py-4 px-6 flex items-center justify-between sticky top-0 z-10 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-black rounded-xl flex items-center justify-center text-white">
-            <Briefcase size={20} />
-          </div>
+          <div className="w-10 h-10 bg-black rounded-xl flex items-center justify-center text-white logo" />
           <div>
             <h1 className="text-lg font-semibold tracking-tight">
               Finnish Career Consultant
@@ -403,7 +371,6 @@ export default function App() {
                 placeholder="Type your message here..."
                 className="w-full bg-[#f5f5f5] border-none rounded-2xl py-4 pl-6 pr-14 text-sm focus:ring-2 focus:ring-black/5 transition-all outline-none"
                 disabled={isLoading}
-                maxLength={10000}
               />
               <button
                 type="submit"
