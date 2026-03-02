@@ -42,7 +42,7 @@ export async function downloadPDF(
           format: "A4",
           landscape: false,
           use_print: false,
-          margin: { top: "15mm", right: "15mm", bottom: "15mm", left: "15mm" },
+          margin: { top: "18mm", right: "18mm", bottom: "18mm", left: "20mm" },
         }),
       });
 
