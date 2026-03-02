@@ -33,7 +33,7 @@ import {
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface AppProps {
-  initialPayload?: string;
+  initialPayload?: any;
 }
 
 export default function App({ initialPayload }: AppProps) {
@@ -105,8 +105,10 @@ export default function App({ initialPayload }: AppProps) {
     if (initialPayloadFiredRef.current) return; // already fired
 
     initialPayloadFiredRef.current = true;
+    const jobDescription = initialPayload.aboutCompany + "\r\n" + initialPayload.aboutJob;
+    console.log(jobDescription);
     handleSend(
-      initialPayload,
+      jobDescription,
       "📋 Data received from the Chrome Extension MatchLens",
     );
   }, [initialPayload, isLoading, messages.length]);

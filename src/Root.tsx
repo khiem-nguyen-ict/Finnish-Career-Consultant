@@ -4,7 +4,7 @@ import { resetSession } from "./services/gemini";
 
 export default function Root() {
   const [appKey, setAppKey] = useState(0);
-  const [pendingPayload, setPendingPayload] = useState<string | undefined>(
+  const [pendingPayload, setPendingPayload] = useState<any | undefined>(
     undefined,
   );
 
@@ -17,12 +17,25 @@ export default function Root() {
       const payload = event.data.payload as string;
       if (!payload?.trim()) return;
 
+      let data = null;
+
+      try {
+        data = JSON.parse(payload);
+        if (data.aboutCompany && data.aboutJob) {
+        } else {
+          console.error("No aboutCompany or aboutJob found in the JSON data! Skip!");
+          console.log(data);
+          return;
+        }
+      } catch (e) {
+        console.error("Invalid JSON data: ", e);
+      }
       // 1. Reset Gemini service (module-level state)
       resetSession();
 
-      // Wait 3 seconds, then remount App with the new payload
+      // Wait 1 second, then remount App with the new payload
       setTimeout(() => {
-        setPendingPayload(payload);
+        setPendingPayload(data);
         setAppKey((k) => k + 1);
       }, 1000);
     };
