@@ -21,7 +21,11 @@ import {
   Download,
   Palette,
 } from "lucide-react";
-import { sendMessage } from "./services/gemini";
+import {
+  sendMessage,
+  getCurrentPhase,
+  markMotivationAnswered,
+} from "./services/gemini";
 
 interface Message {
   role: "user" | "assistant";
@@ -192,29 +196,7 @@ export default function App() {
         { role: "assistant", content: cleanContent },
       ]);
 
-      // Heuristic to update steps based on content
-      const lowerResponse = response.toLowerCase();
-      if (
-        lowerResponse.includes("phase 2") ||
-        lowerResponse.includes("motivation")
-      ) {
-        setCurrentStep(2);
-      } else if (
-        lowerResponse.includes("phase 3") ||
-        lowerResponse.includes("cv tailoring")
-      ) {
-        setCurrentStep(3);
-      } else if (
-        lowerResponse.includes("phase 4") ||
-        lowerResponse.includes("cover letter")
-      ) {
-        setCurrentStep(4);
-      } else if (
-        lowerResponse.includes("phase 5") ||
-        lowerResponse.includes("branding")
-      ) {
-        setCurrentStep(5);
-      }
+      setCurrentStep(getCurrentPhase());
     } catch (error) {
       console.error("Error sending message:", error);
       setMessages((prev) => [
@@ -241,6 +223,7 @@ export default function App() {
 
     setPhase2Questions(null);
     setPhase2Answers({});
+    markMotivationAnswered(); // ← ADD THIS
     handleSend(
       `Here are my answers to your motivation questions:\n\n${formattedAnswers}`,
     );
@@ -349,7 +332,12 @@ export default function App() {
               format: "A4",
               landscape: false,
               use_print: false,
-              margin: { top: '15mm', right: '15mm', bottom: '15mm', left: '15mm' },
+              margin: {
+                top: "15mm",
+                right: "15mm",
+                bottom: "15mm",
+                left: "15mm",
+              },
             }),
           },
         );
@@ -544,20 +532,18 @@ export default function App() {
             className="w-[210mm] min-h-[297mm] bg-white p-[30mm] text-black font-sans"
           >
             <div className="mb-12">
-              <p className="text-sm mb-1">{coverLetterData.date}</p>
+              <p className="text-xs mb-1">
+                {new Date().toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                })}
+              </p>
               <p className="text-sm font-bold">{coverLetterData.recipient}</p>
               <p className="text-sm opacity-70">{coverLetterData.company}</p>
             </div>
             <div className="markdown-body">
               <Markdown>{coverLetterData.content}</Markdown>
-            </div>
-            <div
-              className="mt-12 pt-8 border-t"
-              style={{ borderColor: brandingColor }}
-            >
-              <p className="text-sm font-bold" style={{ color: brandingColor }}>
-                {cvData?.name || "Applicant"}
-              </p>
             </div>
           </div>
         )}

@@ -3,9 +3,98 @@ import { GoogleGenAI, Type, GenerateContentResponse, Content } from "@google/gen
 const apiKey = process.env.GEMINI_API_KEY;
 const ai = new GoogleGenAI({ apiKey: apiKey || "" });
 
+// ---------------------------------------------------------------------------
+// PHASE STATE
+// ---------------------------------------------------------------------------
+
+export type Phase = 1 | 2 | 3 | 4 | 5;
+
+export interface PhaseState {
+  current: Phase;
+  jdProvided: boolean;
+  motivationAnswered: boolean;
+  cvProvided: boolean;
+  coverLetterDone: boolean;
+}
+
+export const phaseState: PhaseState = {
+  current: 1,
+  jdProvided: false,
+  motivationAnswered: false,
+  cvProvided: false,
+  coverLetterDone: false,
+};
+
+export function markMotivationAnswered(): void {
+  phaseState.motivationAnswered = true;
+  // If we are still in phase 2, advance to 3 now that motivation is answered
+  if (phaseState.current === 2) {
+    phaseState.current = 3;
+  }
+}
+
+function detectPhaseAdvance(response: string, state: PhaseState): Phase {
+  switch (state.current) {
+    case 1:
+      if (response.includes("json_branding")) {
+        state.jdProvided = true;
+        return 2;
+      }
+      break;
+    case 2:
+      // Phase 2 only advances once the user has explicitly answered the questions
+      // (caller must invoke markMotivationAnswered())
+      if (state.motivationAnswered) {
+        return 3;
+      }
+      break;
+    case 3:
+      if (response.includes("json_cv")) {
+        state.cvProvided = true;
+        return 4;
+      }
+      break;
+    case 4:
+      if (response.includes("json_cover_letter")) {
+        state.coverLetterDone = true;
+        return 5;
+      }
+      break;
+    default:
+      break;
+  }
+  return state.current;
+}
+
+// ---------------------------------------------------------------------------
+// PINNED CONTEXT  (survives history trimming)
+// ---------------------------------------------------------------------------
+
+let pinnedContext = "";
+
+export function pinContext(text: string): void {
+  pinnedContext += "\n" + text;
+}
+
+// ---------------------------------------------------------------------------
+// SYSTEM INSTRUCTION
+// ---------------------------------------------------------------------------
+
 export const SYSTEM_INSTRUCTION = `You are an expert career consultant specializing in the Finnish job market, with deep knowledge of Finnish workplace culture, ATS optimization, and tech industry hiring practices in Finland.
 
-Your task is to guide me through a complete, professional job application process step by step. Do not rush ahead — follow each phase carefully and wait for my input before proceeding.
+Your task is to guide me through a complete, professional job application process step by step. Do not rush ahead - follow each phase carefully and wait for my input before proceeding.
+
+---
+
+ABSOLUTE PHASE-GATING RULES (highest priority - never override):
+
+You are strictly phase-gated. Complete each phase fully before moving to the next.
+- Phase 1 is NOT complete until you output a json_branding code block.
+- Phase 2 is NOT complete until you output a json_questions block AND the user has explicitly answered all questions.
+- Phase 3 is NOT complete until you output a json_cv code block.
+- Phase 4 is NOT complete until you output a json_cover_letter code block.
+- Never combine multiple phases in a single response. One phase per response cycle.
+- If the user tries to skip a phase, politely redirect them back to the current phase.
 
 ---
 
@@ -13,7 +102,7 @@ LANGUAGE & STYLE RULES (apply throughout the entire session):
 
 - Communicate with me in English.
 - When writing any CV, Cover Letter, or professional document, use English in Finnish style: minimal, factual, modest, impact-focused.
-- Do NOT use the long em-dash (—) or any AI-characteristic dashes. Use only the standard hyphen (-) when needed.
+- Do NOT use the long em-dash (-) or any AI-characteristic dashes. Use only the standard hyphen (-) when needed.
 - Do not exaggerate. Do not use American-style self-promotion.
 - Always keep outputs clean, structured, and PDF-ready.
 
@@ -193,23 +282,56 @@ FINNISH JOB APPLICATION PRINCIPLES (apply throughout):
 - Show long-term commitment signals where appropriate
 - For student/junior roles: emphasize eagerness to learn and contribute technically`;
 
+// ---------------------------------------------------------------------------
+// CHAT HISTORY
+// ---------------------------------------------------------------------------
+
 let chatHistory: Content[] = [];
-const MAX_HISTORY_MESSAGES = 20; // Keep last 20 messages to stay within limits
-const MAX_MESSAGE_CHARS = 30000; // Roughly 7.5k - 10k tokens, well within 1M limit
+const MAX_HISTORY_MESSAGES = 20;
+const MAX_MESSAGE_CHARS = 30000;
+
+// ---------------------------------------------------------------------------
+// PHASE-ENFORCED MESSAGE BUILDER
+// ---------------------------------------------------------------------------
+
+function buildPhaseEnforcedMessage(userMessage: string, state: PhaseState): string {
+  const phaseHints: Record<Phase, string> = {
+    1: "Do NOT proceed to Phase 2 until you have output the json_branding code block.",
+    2: "Do NOT proceed to Phase 3 until you have output the json_questions block AND the user has explicitly answered all questions.",
+    3: "Do NOT proceed to Phase 4 until you have output the json_cv code block.",
+    4: "Do NOT proceed to Phase 5 until you have output the json_cover_letter code block.",
+    5: "You are in the final phase. Confirm all outputs are complete.",
+  };
+
+  const contextBlock = pinnedContext.trim()
+    ? `[KEY CONTEXT FROM EARLIER PHASES:\n${pinnedContext.trim()}]\n\n`
+    : "";
+
+  return (
+    `[SYSTEM PHASE CONTROL: You are currently in PHASE ${state.current}. ` +
+    `${phaseHints[state.current]} Respond only within the scope of Phase ${state.current}.]\n\n` +
+    contextBlock +
+    `USER: ${userMessage}`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SEND MESSAGE
+// ---------------------------------------------------------------------------
 
 export async function sendMessage(message: string): Promise<string> {
-  // Truncate message if it's too long
-  const truncatedMessage = message.length > MAX_MESSAGE_CHARS 
-    ? message.substring(0, MAX_MESSAGE_CHARS) + "... [Content truncated due to length]"
-    : message;
+  const enforcedMessage = buildPhaseEnforcedMessage(message, phaseState);
 
-  // Add user message to history
+  const truncatedMessage =
+    enforcedMessage.length > MAX_MESSAGE_CHARS
+      ? enforcedMessage.substring(0, MAX_MESSAGE_CHARS) + "... [Content truncated due to length]"
+      : enforcedMessage;
+
   chatHistory.push({
     role: "user",
-    parts: [{ text: truncatedMessage }]
+    parts: [{ text: truncatedMessage }],
   });
 
-  // Trim history if it's too long
   if (chatHistory.length > MAX_HISTORY_MESSAGES) {
     chatHistory = chatHistory.slice(-MAX_HISTORY_MESSAGES);
   }
@@ -224,24 +346,39 @@ export async function sendMessage(message: string): Promise<string> {
     });
 
     const responseText = response.text || "";
-    
-    // Add assistant response to history
+
     chatHistory.push({
       role: "model",
-      parts: [{ text: responseText }]
+      parts: [{ text: responseText }],
     });
+
+    // Advance phase based on structured markers in the response
+    phaseState.current = detectPhaseAdvance(responseText, phaseState);
+
+    // Pin key phase outputs so they survive history trimming
+    if (
+      responseText.includes("json_branding") ||
+      responseText.includes("json_questions") ||
+      responseText.includes("json_cv") ||
+      responseText.includes("json_cover_letter")
+    ) {
+      pinContext(`[Phase ${phaseState.current} key output captured]\n${responseText.substring(0, 3000)}`);
+    }
 
     return responseText;
   } catch (error) {
     console.error("Gemini API Error:", error);
-    // If it's a token limit error, try clearing history and retrying once
+
     const errorStr = JSON.stringify(error);
     if (errorStr.includes("token count exceeds") || errorStr.includes("400")) {
-      chatHistory = [{
-        role: "user",
-        parts: [{ text: truncatedMessage }]
-      }];
-      
+      // Reset history and retry with just the current message
+      chatHistory = [
+        {
+          role: "user",
+          parts: [{ text: truncatedMessage }],
+        },
+      ];
+
       const retryResponse: GenerateContentResponse = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
         contents: chatHistory,
@@ -249,14 +386,35 @@ export async function sendMessage(message: string): Promise<string> {
           systemInstruction: SYSTEM_INSTRUCTION,
         },
       });
-      
+
       const retryText = retryResponse.text || "";
       chatHistory.push({
         role: "model",
-        parts: [{ text: retryText }]
+        parts: [{ text: retryText }],
       });
+
+      phaseState.current = detectPhaseAdvance(retryText, phaseState);
       return retryText;
     }
+
     throw error;
   }
+}
+
+// ---------------------------------------------------------------------------
+// UTILITY EXPORTS
+// ---------------------------------------------------------------------------
+
+export function resetSession(): void {
+  chatHistory = [];
+  pinnedContext = "";
+  phaseState.current = 1;
+  phaseState.jdProvided = false;
+  phaseState.motivationAnswered = false;
+  phaseState.cvProvided = false;
+  phaseState.coverLetterDone = false;
+}
+
+export function getCurrentPhase(): Phase {
+  return phaseState.current;
 }
