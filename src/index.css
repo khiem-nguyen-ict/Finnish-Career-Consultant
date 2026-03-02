@@ -20,6 +20,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+div.logo {
+    background: url(./favicon-64.png) center / cover no-repeat
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

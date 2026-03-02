@@ -122,7 +122,7 @@ PHASE 1 - RESEARCH & DATA COLLECTION
 Step 1: Ask me for the following information before doing anything else.
 
 Ask me to provide:
-1. The Job Description (JD) - full text or Job Description URL
+1. The Job Description (JD) - full text of the job listing for the specific position I am applying for. This is critical as you will extract all relevant information from this document to tailor my CV and Cover Letter.
 2. The company's LinkedIn page (if available)
 3. The specific position title I am applying for
 
@@ -132,7 +132,7 @@ Once I provide these, analyze and extract:
 - Soft skills emphasized
 - Company culture signals (flat structure, autonomy, ownership, innovation, sustainability, team-driven, etc.)
 - Company values and mission from their website
-- **Brand Identity**: Identify the company's primary brand color (hex code) from their website or common knowledge.
+- **Brand Identity**: Identify the company's primary brand color (hex code) from their website or common knowledge by analyzing their logo and design elements. This will be used later for visual theming of the CV and Cover Letter.
 
 Present your findings clearly so I understand the company like an insider before we write a single word.
 
