@@ -24,7 +24,11 @@ import { BrandingPanel } from "./components/BrandingPanel";
 import { InfoCards } from "./components/InfoCards";
 
 // Service (unchanged)
-import { sendMessage, getCurrentPhase, markMotivationAnswered } from "./services/gemini";
+import {
+  sendMessage,
+  getCurrentPhase,
+  markMotivationAnswered,
+} from "./services/gemini";
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -32,12 +36,17 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
 
-  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(null);
-  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>({});
+  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(
+    null,
+  );
+  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>(
+    {},
+  );
 
   const [brandingColor, setBrandingColor] = useState("#000000");
   const [cvData, setCvData] = useState<CVData | null>(null);
-  const [coverLetterData, setCoverLetterData] = useState<CoverLetterData | null>(null);
+  const [coverLetterData, setCoverLetterData] =
+    useState<CoverLetterData | null>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
 
   // Scroll
@@ -59,6 +68,41 @@ export default function App() {
   // Hidden printable refs
   const cvPrintRef = useRef<HTMLDivElement>(null);
   const clPrintRef = useRef<HTMLDivElement>(null);
+
+  // ─── Extension transfer listener ────────────────────────────────────────────
+  // Buffer payload if it arrives before the greeting has finished loading
+  const [pendingExtensionPayload, setPendingExtensionPayload] = useState<
+    string | null
+  >(null);
+
+  // 1. Listen for the postMessage from the content script
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      console.log("📩 window message received:", event.origin, event.data); // ← add this first line
+
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type !== "CV_TAILOR_TRANSFER") return;
+
+      const payload = event.data.payload as string;
+      if (!payload?.trim()) return;
+
+      alert(payload);
+
+      setPendingExtensionPayload(payload);
+    };
+
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, []);
+
+  // 2. Fire once loading is done and a payload is waiting
+  useEffect(() => {
+    if (!pendingExtensionPayload) return;
+    if (isLoading) return;
+
+    handleSend(pendingExtensionPayload, "📋 Data received from the Chrome Extension MatchLens");
+    setPendingExtensionPayload(null);
+  }, [pendingExtensionPayload, isLoading]);
 
   // ─── Initial greeting ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -85,7 +129,10 @@ export default function App() {
   }, []);
 
   // ─── Send message ─────────────────────────────────────────────────────────────
-  const handleSend = async (customMessage?: string, displayMessage?: string) => {
+  const handleSend = async (
+    customMessage?: string,
+    displayMessage?: string,
+  ) => {
     const messageToSend = customMessage || input.trim();
     if (!messageToSend) return;
     if (isLoading) return;
@@ -111,7 +158,10 @@ export default function App() {
           skills: Array.isArray(cv.skills)
             ? cv.skills
             : typeof cv.skills === "string"
-              ? (cv.skills as string).split(",").map((s) => s.trim()).filter(Boolean)
+              ? (cv.skills as string)
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
               : [],
           experience: Array.isArray(cv.experience)
             ? cv.experience.map((exp) => ({
@@ -131,22 +181,40 @@ export default function App() {
       const cl = parseJsonBlock<CoverLetterData>(response, "json_cover_letter");
       if (cl) setCoverLetterData(cl);
 
-      const branding = parseJsonBlock<{ primaryColor: string }>(response, "json_branding");
+      const branding = parseJsonBlock<{ primaryColor: string }>(
+        response,
+        "json_branding",
+      );
       if (branding?.primaryColor) setBrandingColor(branding.primaryColor);
 
       // Strip data blocks from displayed content
       let cleanContent = response
-        .replace(/```json_questions\n[\s\S]*?\n```/, "*Interactive questions generated below*")
+        .replace(
+          /```json_questions\n[\s\S]*?\n```/,
+          "*Interactive questions generated below*",
+        )
         .replace(/```json_cv\n[\s\S]*?\n```/, "*CV data generated for PDF*")
-        .replace(/```json_cover_letter\n[\s\S]*?\n```/, "*Cover Letter data generated for PDF*")
-        .replace(/```json_branding\n[\s\S]*?\n```/, "*Brand color automatically identified*");
+        .replace(
+          /```json_cover_letter\n[\s\S]*?\n```/,
+          "*Cover Letter data generated for PDF*",
+        )
+        .replace(
+          /```json_branding\n[\s\S]*?\n```/,
+          "*Brand color automatically identified*",
+        );
 
-      setMessages((prev) => [...prev, { role: "assistant", content: cleanContent }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: cleanContent },
+      ]);
       setCurrentStep(getCurrentPhase());
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "I'm sorry, I encountered an error processing your request." },
+        {
+          role: "assistant",
+          content: "I'm sorry, I encountered an error processing your request.",
+        },
       ]);
     } finally {
       setIsLoading(false);
@@ -154,7 +222,11 @@ export default function App() {
   };
 
   // ─── Phase 2 helpers ─────────────────────────────────────────────────────────
-  const handlePhase2Toggle = (questionId: string, option: string, allowMultiple: boolean) => {
+  const handlePhase2Toggle = (
+    questionId: string,
+    option: string,
+    allowMultiple: boolean,
+  ) => {
     setPhase2Answers((prev) => {
       const current = prev[questionId] || [];
       if (allowMultiple) {
@@ -172,12 +244,17 @@ export default function App() {
   const handlePhase2Submit = () => {
     if (!phase2Questions) return;
     const formatted = phase2Questions
-      .map((q) => `Question: ${q.question}\nAnswer: ${(phase2Answers[q.id] || []).join(", ")}`)
+      .map(
+        (q) =>
+          `Question: ${q.question}\nAnswer: ${(phase2Answers[q.id] || []).join(", ")}`,
+      )
       .join("\n\n");
     setPhase2Questions(null);
     setPhase2Answers({});
     markMotivationAnswered();
-    handleSend(`Here are my answers to your motivation questions:\n\n${formatted}`);
+    handleSend(
+      `Here are my answers to your motivation questions:\n\n${formatted}`,
+    );
   };
 
   // ─── File submit ──────────────────────────────────────────────────────────────
@@ -215,7 +292,6 @@ export default function App() {
   // ─── Render ───────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-[#f5f5f5] text-[#1a1a1a] font-sans flex flex-col">
-
       {/* ── Hidden printable elements ─────────────────────────────────────────── */}
       <div className="absolute top-0 left-0 opacity-0 pointer-events-none -z-50 overflow-visible">
         {cvData && (
@@ -224,7 +300,10 @@ export default function App() {
             className="w-[210mm] bg-white p-[20mm] text-black font-sans"
             style={{ color: "#000" }}
           >
-            <header className="border-b-2 pb-6 mb-8" style={{ borderColor: brandingColor }}>
+            <header
+              className="border-b-2 pb-6 mb-8"
+              style={{ borderColor: brandingColor }}
+            >
               <h1
                 className="text-4xl font-bold mb-2 uppercase tracking-tight"
                 style={{ color: brandingColor }}
@@ -258,10 +337,14 @@ export default function App() {
                       <h3 className="text-sm font-bold">{exp.title}</h3>
                       <span className="text-xs opacity-50">{exp.period}</span>
                     </div>
-                    <p className="text-xs font-medium mb-2 opacity-70">{exp.company}</p>
+                    <p className="text-xs font-medium mb-2 opacity-70">
+                      {exp.company}
+                    </p>
                     <ul className="list-disc list-outside ml-4 space-y-1">
                       {exp.description.map((bullet, j) => (
-                        <li key={j} className="text-xs leading-relaxed">{bullet}</li>
+                        <li key={j} className="text-xs leading-relaxed">
+                          {bullet}
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -296,7 +379,10 @@ export default function App() {
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {cvData.skills.map((skill, i) => (
-                    <span key={i} className="text-[10px] px-2 py-1 bg-black/5 rounded">
+                    <span
+                      key={i}
+                      className="text-[10px] px-2 py-1 bg-black/5 rounded"
+                    >
                       {skill}
                     </span>
                   ))}
@@ -336,7 +422,9 @@ export default function App() {
             <Briefcase size={20} />
           </div>
           <div>
-            <h1 className="text-lg font-semibold tracking-tight">Finnish Career Consultant</h1>
+            <h1 className="text-lg font-semibold tracking-tight">
+              Finnish Career Consultant
+            </h1>
             <p className="text-[10px] text-black/40 font-bold uppercase tracking-wider">
               Expert Guidance for Finland
             </p>
@@ -348,7 +436,6 @@ export default function App() {
       {/* ── Main ──────────────────────────────────────────────────────────────── */}
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 md:p-8 flex flex-col gap-6">
         <div className="flex-1 bg-white rounded-3xl shadow-sm border border-black/5 overflow-hidden flex flex-col min-h-[500px]">
-
           {/* Chat scroll area */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             <AnimatePresence initial={false}>
@@ -403,7 +490,10 @@ export default function App() {
           {/* Input bar */}
           <div className="p-4 border-t border-black/5 bg-white">
             <form
-              onSubmit={(e) => { e.preventDefault(); handleSend(); }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
+              }}
               className="relative flex items-center"
             >
               <input
