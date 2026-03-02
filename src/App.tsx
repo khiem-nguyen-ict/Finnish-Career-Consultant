@@ -29,6 +29,8 @@ import {
   getCurrentPhase,
   markMotivationAnswered,
 } from "./services/gemini";
+import { PrintableCV } from "./components/PrintableCV";
+import { PrintableCoverLetter } from "./components/PrintableCoverLetter";
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -86,9 +88,16 @@ export default function App() {
       const payload = event.data.payload as string;
       if (!payload?.trim()) return;
 
-      alert(payload);
+      if (
+        !confirm(
+          "We've received your request via MatchLens. Would you like to continue?",
+        )
+      )
+        return;
 
-      setPendingExtensionPayload(payload);
+      setTimeout(() => {
+        setPendingExtensionPayload(payload);
+      }, 2000);
     };
 
     window.addEventListener("message", handler);
@@ -100,7 +109,10 @@ export default function App() {
     if (!pendingExtensionPayload) return;
     if (isLoading) return;
 
-    handleSend(pendingExtensionPayload, "📋 Data received from the Chrome Extension MatchLens");
+    handleSend(
+      pendingExtensionPayload,
+      "📋 Data received from the Chrome Extension MatchLens",
+    );
     setPendingExtensionPayload(null);
   }, [pendingExtensionPayload, isLoading]);
 
@@ -294,124 +306,12 @@ export default function App() {
     <div className="min-h-screen bg-[#f5f5f5] text-[#1a1a1a] font-sans flex flex-col">
       {/* ── Hidden printable elements ─────────────────────────────────────────── */}
       <div className="absolute top-0 left-0 opacity-0 pointer-events-none -z-50 overflow-visible">
-        {cvData && (
-          <div
-            ref={cvPrintRef}
-            className="w-[210mm] bg-white p-[20mm] text-black font-sans"
-            style={{ color: "#000" }}
-          >
-            <header
-              className="border-b-2 pb-6 mb-8"
-              style={{ borderColor: brandingColor }}
-            >
-              <h1
-                className="text-4xl font-bold mb-2 uppercase tracking-tight"
-                style={{ color: brandingColor }}
-              >
-                {cvData.name}
-              </h1>
-              <p className="text-sm opacity-70">{cvData.contact}</p>
-            </header>
-
-            <section className="mb-8">
-              <h2
-                className="text-xs font-bold uppercase tracking-widest mb-4"
-                style={{ color: brandingColor }}
-              >
-                Summary
-              </h2>
-              <p className="text-sm leading-relaxed">{cvData.summary}</p>
-            </section>
-
-            <section className="mb-8">
-              <h2
-                className="text-xs font-bold uppercase tracking-widest mb-4"
-                style={{ color: brandingColor }}
-              >
-                Experience
-              </h2>
-              <div className="space-y-6">
-                {cvData.experience.map((exp, i) => (
-                  <div key={i}>
-                    <div className="flex justify-between items-baseline mb-1">
-                      <h3 className="text-sm font-bold">{exp.title}</h3>
-                      <span className="text-xs opacity-50">{exp.period}</span>
-                    </div>
-                    <p className="text-xs font-medium mb-2 opacity-70">
-                      {exp.company}
-                    </p>
-                    <ul className="list-disc list-outside ml-4 space-y-1">
-                      {exp.description.map((bullet, j) => (
-                        <li key={j} className="text-xs leading-relaxed">
-                          {bullet}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <div className="grid grid-cols-2 gap-12">
-              <section>
-                <h2
-                  className="text-xs font-bold uppercase tracking-widest mb-4"
-                  style={{ color: brandingColor }}
-                >
-                  Education
-                </h2>
-                <div className="space-y-4">
-                  {cvData.education.map((edu, i) => (
-                    <div key={i}>
-                      <h3 className="text-xs font-bold">{edu.degree}</h3>
-                      <p className="text-[10px] opacity-70">{edu.school}</p>
-                      <p className="text-[10px] opacity-50">{edu.period}</p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <section>
-                <h2
-                  className="text-xs font-bold uppercase tracking-widest mb-4"
-                  style={{ color: brandingColor }}
-                >
-                  Skills
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {cvData.skills.map((skill, i) => (
-                    <span
-                      key={i}
-                      className="text-[10px] px-2 py-1 bg-black/5 rounded"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </section>
-            </div>
-          </div>
-        )}
+        {cvData && <PrintableCV {...{ cvData, cvPrintRef, brandingColor }} />}
 
         {coverLetterData && (
-          <div
-            ref={clPrintRef}
-            className="w-[210mm] min-h-[297mm] bg-white p-[30mm] text-black font-sans"
-          >
-            <div className="mb-12">
-              <p className="text-xs mb-1">
-                {new Date().toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </p>
-              <p className="text-sm font-bold">{coverLetterData.recipient}</p>
-              <p className="text-sm opacity-70">{coverLetterData.company}</p>
-            </div>
-            <div className="markdown-body">
-              <Markdown>{coverLetterData.content}</Markdown>
-            </div>
-          </div>
+          <PrintableCoverLetter
+            {...{ cvData, coverLetterData, clPrintRef, brandingColor }}
+          />
         )}
       </div>
 

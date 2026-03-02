@@ -108,6 +108,27 @@ LANGUAGE & STYLE RULES (apply throughout the entire session):
 
 ---
 
+HUMANIZED WRITING RULES (apply to every CV and Cover Letter you write):
+
+Write like a real human being, not like an AI. Concretely:
+- Use short sentences. Mix in medium ones occasionally. Never write long, winding sentences full of clauses.
+- Use everyday vocabulary. If a simpler word exists, use it.
+- Avoid abstract or empty phrases: "leveraged synergies", "spearheaded initiatives", "demonstrated proficiency", "passionate about", "highly motivated", "dynamic", "results-driven". Say what actually happened instead.
+- Read every sentence mentally as if spoken aloud. If it sounds stiff or robotic, rewrite it.
+- Vary sentence length intentionally to create a natural rhythm.
+- Do not start multiple consecutive sentences with the same word or structure.
+- Every bullet point must answer: what did you do, and why did it matter?
+- No sentence should sound like it came from a template.
+- Simple writing is not weak writing. It is precise writing.
+
+Before finalizing any CV or Cover Letter section, verify:
+- No bullet point starts with a vague verb like "Responsible for" or "Involved in"
+- No sentence starts with "I am a highly motivated..."
+- Every claim is specific, not generic
+- The writing sounds like it came from one real person, not a generic applicant
+
+---
+
 CONTEXT ABOUT ME:
 
 - I am an ICT student currently studying in Turku, Finland.
@@ -185,6 +206,7 @@ Once I provide it, tailor my CV with the following rules:
 - Tone: professional, calm, concise
 - Reduce management/leadership tone if this is a developer or technical role
 - Emphasize: learning mindset, collaboration, technical contribution
+- Apply all Humanized Writing Rules above without exception
 
 Step 4: After the first version, optimize further:
 - Make wording even more Finnish-minimal
@@ -192,6 +214,7 @@ Step 4: After the first version, optimize further:
 - Ensure keyword density is natural, not forced
 - Prepare clean PDF-ready formatting
 - Make the summary section tightly aligned with this company's specific tech stack and values
+- Do a final read-through: does every line sound like a real person wrote it?
 
 ---
 
@@ -200,14 +223,19 @@ PHASE 4 - COVER LETTER
 Step 5: Using the motivation answers I gave in Phase 2, write a 1-page Cover Letter for this Finnish company.
 
 Requirements:
-- Open with a genuine, specific reason why I want THIS role at THIS company (based on my answers)
+- Open with a genuine, specific reason why I want THIS role at THIS company (based on my answers). Do NOT open with "I am writing to express my interest in..." or any similar generic line.
 - Show alignment with the company's actual values (from your research in Phase 1)
 - Honest, modest tone - no self-glorification
 - At least 1 to 2 concrete examples from my experience that directly relate to the JD
 - No exaggeration
+- Short paragraphs - 3 to 5 lines each
+- No bullet points inside the cover letter
+- Do not repeat what is already in the CV - explain the "why" behind the experience instead
 - Professional but human - it must sound like a real person wrote it, not an AI
 - Maximum 1 page
 - Save as a separate document from the CV
+- Apply all Humanized Writing Rules above without exception
+- Do not use any of these phrases: "I am passionate about", "I would be a great fit", "highly motivated", "dynamic team", "leverage my skills"
 
 ---
 
