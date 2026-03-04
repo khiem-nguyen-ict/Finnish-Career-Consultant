@@ -41,6 +41,9 @@ export default function App({ initialPayload }: AppProps) {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
+  const [pendingPayload, setPendingPayload] = useState<any | undefined>(
+    undefined,
+  );
 
   const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(
     null,
@@ -78,6 +81,40 @@ export default function App({ initialPayload }: AppProps) {
   const cvPrintRef = useRef<HTMLDivElement>(null);
   const clPrintRef = useRef<HTMLDivElement>(null);
 
+  function jsonToIndentedText(obj: any, indent: number = 0): string {
+    let result = "";
+    const indentStr = "    ".repeat(indent);
+
+    for (const [key, value] of Object.entries(obj)) {
+      if (value === null || value === undefined) {
+        result += `${indentStr}${key}: ${value}\n`;
+      } else if (Array.isArray(value)) {
+        if (value.length === 0) {
+          result += `${indentStr}${key}: []\n`;
+        } else if (typeof value[0] === "object" && value[0] !== null) {
+          // Array of objects - display each item with index
+          result += `${indentStr}${key}:\n`;
+          value.forEach((item, index) => {
+            result += `${indentStr}    [${index}]:\n`;
+            result += jsonToIndentedText(item, indent + 2);
+          });
+        } else {
+          // Array of primitives - inline format
+          result += `${indentStr}${key}: [${value.join(", ")}]\n`;
+        }
+      } else if (typeof value === "object") {
+        // Nested object
+        result += `${indentStr}${key}:\n`;
+        result += jsonToIndentedText(value, indent + 1);
+      } else {
+        // Primitive value
+        result += `${indentStr}${key}: ${value}\n`;
+      }
+    }
+
+    return result;
+  }
+  
   // ─── Initial greeting ────────────────────────────────────────────────────────
   useEffect(() => {
     const startApp = async () => {
@@ -118,9 +155,10 @@ export default function App({ initialPayload }: AppProps) {
     if (initialPayloadFiredRef.current) return; // already fired
 
     initialPayloadFiredRef.current = true;
+    setPendingPayload(initialPayload);
     const jobDescription = collectJobDescription(initialPayload);
 
-    console.log("JD (X Updated): " + jobDescription);
+    //console.log("JD (X Updated): " + jobDescription);
     handleSend(
       jobDescription,
       "📋 Data received from the Chrome Extension MatchLens",
@@ -339,20 +377,33 @@ export default function App({ initialPayload }: AppProps) {
             )}
 
             {/* Phase 3: CV upload */}
-            {currentStep >= 3 && currentStep < 5 && !hasCVBeenUploaded && (
-              <FileUploadArea
-                uploadedFile={uploadedFile}
-                isDragging={isDragging}
-                fileInputRef={fileInputRef}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onBrowseClick={openFilePicker}
-                onFileChange={handleFileInputChange}
-                onSubmit={handleFileSubmit}
-                onClear={clearFile}
-              />
-            )}
+            {currentStep >= 3 &&
+              currentStep < 5 &&
+              (initialPayload
+                ? (() => {
+                    const { jobDescription, ...newData } = pendingPayload;
+                    const originalCVText = jsonToIndentedText(newData);
+                    console.log(originalCVText);
+                    handleSend(
+                      `Here is my CV (File: From MathLens Chrome Extension):\n\n${originalCVText}`,
+                      `📄 Uploaded CV: **From MathLens Chrome Extension** (Content sent for analysis)`,
+                    );
+                    return null; // Don't render anything
+                  })()
+                : !hasCVBeenUploaded && (
+                    <FileUploadArea
+                      uploadedFile={uploadedFile}
+                      isDragging={isDragging}
+                      fileInputRef={fileInputRef}
+                      onDragOver={handleDragOver}
+                      onDragLeave={handleDragLeave}
+                      onDrop={handleDrop}
+                      onBrowseClick={openFilePicker}
+                      onFileChange={handleFileInputChange}
+                      onSubmit={handleFileSubmit}
+                      onClear={clearFile}
+                    />
+                  ))}
 
             {/* Phase 5: branding + PDF */}
             {currentStep === 5 && (cvData || coverLetterData) && (
