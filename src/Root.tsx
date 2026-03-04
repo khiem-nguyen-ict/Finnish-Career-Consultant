@@ -21,9 +21,9 @@ export default function Root() {
 
       try {
         data = JSON.parse(payload);
-        if (data.aboutCompany && data.aboutJob) {
+        if (data.jobDescription && data.jobDescription.aboutCompany && data.jobDescription.aboutJob) {
         } else {
-          console.error("No aboutCompany or aboutJob found in the JSON data! Skip!");
+          console.error("No jobDescription.aboutCompany or jobDescription.aboutJob found in the JSON data! Skip!");
           console.log(data);
           return;
         }

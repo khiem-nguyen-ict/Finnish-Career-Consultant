@@ -42,12 +42,17 @@ export default function App({ initialPayload }: AppProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
 
-  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(null);
-  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>({});
+  const [phase2Questions, setPhase2Questions] = useState<Question[] | null>(
+    null,
+  );
+  const [phase2Answers, setPhase2Answers] = useState<Record<string, string[]>>(
+    {},
+  );
 
   const [brandingColor, setBrandingColor] = useState("#000000");
   const [cvData, setCvData] = useState<CVData | null>(null);
-  const [coverLetterData, setCoverLetterData] = useState<CoverLetterData | null>(null);
+  const [coverLetterData, setCoverLetterData] =
+    useState<CoverLetterData | null>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
 
   // Track whether the initial payload has been fired
@@ -97,6 +102,14 @@ export default function App({ initialPayload }: AppProps) {
     startApp();
   }, []);
 
+  function collectJobDescription(data: any): string {
+    if (!data?.jobDescription) return "";
+
+    return Object.entries(data.jobDescription)
+      .map(([key, value]) => `${key}: ${value}`)
+      .join("\n\n");
+  }
+
   // ─── Fire initialPayload once greeting finishes loading ───────────────────────
   useEffect(() => {
     if (!initialPayload) return;
@@ -105,8 +118,9 @@ export default function App({ initialPayload }: AppProps) {
     if (initialPayloadFiredRef.current) return; // already fired
 
     initialPayloadFiredRef.current = true;
-    const jobDescription = initialPayload.aboutCompany + "\r\n" + initialPayload.aboutJob;
-    console.log(jobDescription);
+    const jobDescription = collectJobDescription(initialPayload);
+
+    console.log("JD (X Updated): " + jobDescription);
     handleSend(
       jobDescription,
       "📋 Data received from the Chrome Extension MatchLens",
