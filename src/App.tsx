@@ -385,8 +385,8 @@ export default function App({ initialPayload }: AppProps) {
                     const originalCVText = jsonToIndentedText(newData);
                     console.log(originalCVText);
                     handleSend(
-                      `Here is my CV (File: From MathLens Chrome Extension):\n\n${originalCVText}`,
-                      `📄 Uploaded CV: **From MathLens Chrome Extension** (Content sent for analysis)`,
+                      `Here is my CV (File: From MatchLens Chrome Extension):\n\n${originalCVText}`,
+                      `📄 Uploaded CV: **From MatchLens Chrome Extension** (Content sent for analysis)`,
                     );
                     return null; // Don't render anything
                   })()
