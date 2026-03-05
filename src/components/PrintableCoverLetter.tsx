@@ -17,7 +17,7 @@ export function PrintableCoverLetter({
     <div
       ref={clPrintRef}
       className="w-[210mm] bg-white text-black font-sans"
-      style={{ color: "#000", fontSize: "11px" }}
+      style={{ color: "#000", fontSize: "12px" }}
     >
       <div className="mb-12">
         <p className="text-xs mb-1">

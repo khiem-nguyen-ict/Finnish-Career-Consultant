@@ -459,7 +459,7 @@ export default function App({ initialPayload }: AppProps) {
       {/* ── Footer ────────────────────────────────────────────────────────────── */}
       <footer className="py-6 px-8 text-center border-t border-black/5 bg-white">
         <p className="text-xs text-black/40 font-medium">
-          © 2024 Finnish Career Consultant • Designed for ICT Students in Turku
+          © 2026 Finnish Career Consultant • Designed for ICT Students in Turku
         </p>
       </footer>
     </div>

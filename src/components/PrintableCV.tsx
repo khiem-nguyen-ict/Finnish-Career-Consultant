@@ -111,27 +111,29 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
           </div>
         </section>
 
-        <section>
-          <h2
-            className="text-[9px] font-bold uppercase tracking-widest mb-3"
-            style={{ color: brandingColor }}
-          >
-            Skills
-          </h2>
-          <div className="space-y-2">
-            {skillCategories.map(({ category, items }, i) => (
-              <div key={i}>
-                <span
-                  className="text-[9px] font-semibold"
-                  style={{ color: brandingColor }}
-                >
-                  {category}:{" "}
-                </span>
-                <span className="text-[9px] opacity-80">{items}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+        {skillCategories && skillCategories.length > 0 ? (
+          <section>
+            <h2
+              className="text-[9px] font-bold uppercase tracking-widest mb-3"
+              style={{ color: brandingColor }}
+            >
+              Skills
+            </h2>
+            <div className="space-y-2">
+              {skillCategories.map(({ category, items }, i) => (
+                <div key={i}>
+                  <span
+                    className="text-[9px] font-semibold"
+                    style={{ color: brandingColor }}
+                  >
+                    {category}:{" "}
+                  </span>
+                  <span className="text-[9px] opacity-80">{items}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );

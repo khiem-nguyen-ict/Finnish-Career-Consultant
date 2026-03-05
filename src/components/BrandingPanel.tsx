@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { Palette, Download, Loader2 } from "lucide-react";
 import type { CVData, CoverLetterData } from "../types";
+import StripeBuyButton from "./StripeBuyButton";
 
 interface Props {
   cvData: CVData | null;
@@ -58,6 +59,8 @@ export function BrandingPanel({
           />
         </div>
       </div>
+
+      <StripeBuyButton />
 
       {/* Download buttons */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
