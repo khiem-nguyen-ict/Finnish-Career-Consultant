@@ -3,9 +3,8 @@ import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
 
 /**
- * Attempts to generate a PDF from a DOM element.
- * First tries PDFShift (server-side, high quality).
- * Falls back to html2canvas + jsPDF (client-side).
+ * Generates a PDF from a DOM element using html2canvas + jsPDF.
+ * Supports multi-page output with configurable margins.
  *
  * @param ref       React ref pointing to the element to capture.
  * @param filename  Base filename (without .pdf extension).
@@ -13,103 +12,166 @@ import html2canvas from "html2canvas";
  * @param onEnd     Called when generation ends (success or failure).
  */
 export async function downloadPDF(
-  ref: RefObject<HTMLDivElement | null>,
-  filename: string,
-  onStart: () => void,
-  onEnd: () => void,
+    ref: RefObject<HTMLDivElement | null>,
+    filename: string,
+    onStart: () => void,
+    onEnd: () => void,
 ): Promise<void> {
-  if (!ref.current) return;
-  onStart();
+    if (!ref.current) return;
+    onStart();
 
-  const htmlContent = `<!DOCTYPE html><html><head><style>
-    body { margin: 0; font-family: sans-serif; }
-    * { box-sizing: border-box; }
-  </style></head><body>${ref.current.outerHTML}</body></html>`;
+    const el = ref.current;
 
-  try {
-    let pdfBlob: Blob | null = null;
+    const originalStyles = {
+        height: el.style.height,
+        maxHeight: el.style.maxHeight,
+        overflow: el.style.overflow,
+        paddingBottom: el.style.paddingBottom,
+    };
 
-    // --- Attempt 1: PDFShift ---
     try {
-      const pdfshiftRes = await fetch("https://api.pdfshift.io/v3/convert/pdf", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-API-Key": import.meta.env.PDFSHIFT_API_KEY,
-        },
-        body: JSON.stringify({
-          source: htmlContent,
-          format: "A4",
-          landscape: false,
-          use_print: false,
-          margin: { top: "18mm", right: "18mm", bottom: "18mm", left: "20mm" },
-        }),
-      });
+        // FIX 1: Apply style changes BEFORE reading dimensions.
+        // The original code read scrollHeight before removing height/overflow constraints,
+        // meaning the captured height could be smaller than the fully-rendered element.
+        el.style.height = "auto";
+        el.style.maxHeight = "none";
+        el.style.overflow = "visible";
 
-      if (pdfshiftRes.ok) {
-        pdfBlob = await pdfshiftRes.blob();
-      } else {
-        console.warn("PDFShift failed:", pdfshiftRes.status, await pdfshiftRes.text());
-      }
-    } catch (err) {
-      console.warn("PDFShift request error:", err);
-    }
+        // FIX 2: Prevent CSS margin-bottom collapse on the last child.
+        // scrollHeight does not include the margin-bottom of the last child element
+        // when it collapses through the container boundary (e.g. Tailwind's mb-12).
+        // Adding 1px of padding-bottom forces the container to "own" that space,
+        // so scrollHeight captures the full rendered height including trailing margins.
+        el.style.paddingBottom = "1px";
 
-    if (pdfBlob) {
-      const url = window.URL.createObjectURL(pdfBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${filename}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-      return;
-    }
+        // Double requestAnimationFrame ensures the browser has fully reflowed
+        // the layout before we measure anything.
+        await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
 
-    // --- Attempt 2: html2canvas fallback ---
-    console.warn("Falling back to html2canvas...");
-    const canvas = await html2canvas(ref.current, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: "#ffffff",
-      windowWidth: 1200,
-      onclone: (_doc, element) => {
-        element.querySelectorAll<HTMLElement>("*").forEach((el) => {
-          const style = window.getComputedStyle(el);
-          (
-            [
-              "color",
-              "background-color",
-              "border-color",
-              "border-top-color",
-              "border-bottom-color",
-              "border-left-color",
-              "border-right-color",
-            ] as const
-          ).forEach((prop) => {
-            const val = style.getPropertyValue(prop);
-            if (val?.includes("oklab") || val?.includes("oklch")) {
-              el.style.setProperty(
-                prop,
-                prop.includes("background") ? "#ffffff" : "#000000",
-              );
-            }
-          });
+        // Read dimensions AFTER reflow so values reflect the fully expanded element.
+        const fullHeight = el.scrollHeight;
+        const elWidth = el.getBoundingClientRect().width;
+
+        const canvas = await html2canvas(el, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: "#ffffff",
+            width: elWidth,
+            height: fullHeight,
+            windowWidth: 1200, // Large enough to avoid triggering mobile breakpoints
+            onclone: (_doc, element) => {
+                // Force full height in the cloned document used by html2canvas internally.
+                element.style.height = `${fullHeight}px`;
+                element.style.maxHeight = "none";
+                element.style.overflow = "visible";
+
+                // Remove overflow/height constraints from all ancestors in the clone
+                // to prevent any ancestor from clipping the captured content.
+                let parent = element.parentElement;
+                while (parent && parent !== _doc.body) {
+                    parent.style.overflow = "visible";
+                    parent.style.height = "auto";
+                    parent.style.maxHeight = "none";
+                    parent = parent.parentElement;
+                }
+
+                // html2canvas does not support oklab/oklch color spaces.
+                // Replace them with safe fallback colors to avoid rendering artifacts.
+                element.querySelectorAll<HTMLElement>("*").forEach((el) => {
+                    const style = window.getComputedStyle(el);
+                    (
+                        [
+                            "color",
+                            "background-color",
+                            "border-color",
+                            "border-top-color",
+                            "border-bottom-color",
+                            "border-left-color",
+                            "border-right-color",
+                        ] as const
+                    ).forEach((prop) => {
+                        const val = style.getPropertyValue(prop);
+                        if (val?.includes("oklab") || val?.includes("oklch")) {
+                            el.style.setProperty(
+                                prop,
+                                prop.includes("background") ? "#ffffff" : "#000000",
+                            );
+                        }
+                    });
+                });
+            },
         });
-      },
-    });
 
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`${filename}.pdf`);
-  } catch (error) {
-    console.error("PDF generation failed", error);
-    alert("Failed to generate PDF. Please try again.");
-  } finally {
-    onEnd();
-  }
+        const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+        const marginTop = 18;
+        const marginRight = 18;
+        const marginBottom = 18;
+        const marginLeft = 20;
+
+        const pageW = pdf.internal.pageSize.getWidth();  // 210mm
+        const pageH = pdf.internal.pageSize.getHeight(); // 297mm
+        const contentW = pageW - marginLeft - marginRight;
+        const contentH = pageH - marginTop - marginBottom;
+
+        // Derive px-per-mm ratio from actual canvas width vs PDF content width.
+        // canvas.width = elWidth * scale (e.g. 793.7px * 2 = 1587.4px)
+        const pxPerMm = canvas.width / contentW;
+
+        // FIX 3: Subtract a 2px buffer before computing page height in pixels.
+        // When converting mm → px → mm → jsPDF internal points, floating-point
+        // rounding accumulates across pages and can cause the last rendered row of
+        // each slice to overflow the PDF page boundary by a fraction of a mm,
+        // producing a consistent ~1–2px clip at the bottom of every page.
+        // The 2px buffer keeps each slice safely within the content area.
+        const pageHeightPx = Math.floor(contentH * pxPerMm) - 2;
+        const totalPages = Math.ceil(canvas.height / pageHeightPx);
+
+        for (let page = 0; page < totalPages; page++) {
+            if (page > 0) pdf.addPage();
+
+            // Pixel boundaries for this page's slice.
+            // srcYpx is derived from integer multiples to avoid cumulative drift.
+            const srcYpx = page * pageHeightPx;
+            const endYpx = Math.min(srcYpx + pageHeightPx, canvas.height); // Clamp last page
+            const sliceHpx = endYpx - srcYpx;
+
+            // Convert slice height from px back to mm for jsPDF addImage.
+            const sliceHmm = sliceHpx / pxPerMm;
+
+            // Crop the canvas to only this page's vertical slice.
+            const sliceCanvas = document.createElement("canvas");
+            sliceCanvas.width = canvas.width;
+            sliceCanvas.height = sliceHpx;
+
+            const ctx = sliceCanvas.getContext("2d")!;
+            ctx.drawImage(
+                canvas,
+                0, srcYpx,              // Source: start at this page's Y offset
+                canvas.width, sliceHpx, // Source: full width, one page tall
+                0, 0,                   // Destination: top-left of slice canvas
+                canvas.width, sliceHpx,
+            );
+
+            const imgData = sliceCanvas.toDataURL("image/png");
+
+            // Place the image within the margin boundaries on the PDF page.
+            pdf.addImage(imgData, "PNG", marginLeft, marginTop, contentW, sliceHmm);
+        }
+
+        pdf.save(`${filename}.pdf`);
+    } catch (error) {
+        console.error("PDF generation failed", error);
+        alert("Failed to generate PDF. Please try again.");
+    } finally {
+        // Always restore the original inline styles, whether generation
+        // succeeded or failed, so the UI is not left in a broken state.
+        el.style.height = originalStyles.height;
+        el.style.maxHeight = originalStyles.maxHeight;
+        el.style.overflow = originalStyles.overflow;
+        el.style.paddingBottom = originalStyles.paddingBottom;
+        onEnd();
+    }
 }

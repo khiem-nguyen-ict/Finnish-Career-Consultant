@@ -34,7 +34,7 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
     <div
       ref={cvPrintRef}
       className="w-[210mm] bg-white text-black font-sans"
-      style={{ color: "#000", fontSize: "11px" }}
+      style={{ color: "#000", fontSize: "15px" }} // was 13px
     >
       {/* Header */}
       <header
@@ -42,29 +42,29 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
         style={{ borderColor: brandingColor }}
       >
         <h1
-          className="text-2xl font-bold mb-1 uppercase tracking-tight"
+          className="text-3xl font-bold mb-1 uppercase tracking-tight" // was text-2xl
           style={{ color: brandingColor }}
         >
           {cvData.name}
         </h1>
-        <p className="text-[11px] opacity-70">{cvData.contact}</p>
+        <p className="text-[15px] opacity-70">{cvData.contact}</p> {/* was 13px */}
       </header>
 
       {/* Summary */}
       <section className="mb-5">
         <h2
-          className="text-[9px] font-bold uppercase tracking-widest mb-2"
+          className="text-[12px] font-bold uppercase tracking-widest mb-2" // was 11px
           style={{ color: brandingColor }}
         >
           Summary
         </h2>
-        <p className="text-[11px] leading-snug">{cvData.summary}</p>
+        <p className="text-[15px] leading-snug">{cvData.summary}</p> {/* was 13px */}
       </section>
 
       {/* Experience */}
       <section className="mb-5">
         <h2
-          className="text-[9px] font-bold uppercase tracking-widest mb-3"
+          className="text-[12px] font-bold uppercase tracking-widest mb-3" // was 11px
           style={{ color: brandingColor }}
         >
           Experience
@@ -73,15 +73,15 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
           {cvData.experience.map((exp: any, i: number) => (
             <div key={i}>
               <div className="flex justify-between items-baseline mb-0.5">
-                <h3 className="text-[11px] font-bold">{exp.title}</h3>
-                <span className="text-[9px] opacity-50">{exp.period}</span>
+                <h3 className="text-[15px] font-bold">{exp.title}</h3> {/* was 13px */}
+                <span className="text-[13px] opacity-50">{exp.period}</span> {/* was 11px */}
               </div>
-              <p className="text-[10px] font-medium mb-1 opacity-70">
+              <p className="text-[13px] font-medium mb-1 opacity-70"> {/* was 11px */}
                 {exp.company}
               </p>
               <ul className="list-disc list-outside ml-4 space-y-0.5">
                 {exp.description.map((bullet: string, j: number) => (
-                  <li key={j} className="text-[10px] leading-snug">
+                  <li key={j} className="text-[13px] leading-snug"> {/* was 11px */}
                     {bullet}
                   </li>
                 ))}
@@ -92,10 +92,10 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
       </section>
 
       {/* Education + Skills */}
-      <div className="grid grid-cols-2 gap-10">
+      <div className="grid grid-cols-2 gap-10 mb-12">
         <section>
           <h2
-            className="text-[9px] font-bold uppercase tracking-widest mb-3"
+            className="text-[12px] font-bold uppercase tracking-widest mb-3" // was 11px
             style={{ color: brandingColor }}
           >
             Education
@@ -103,9 +103,9 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
           <div className="space-y-3">
             {cvData.education.map((edu: any, i: number) => (
               <div key={i}>
-                <h3 className="text-[10px] font-bold">{edu.degree}</h3>
-                <p className="text-[9px] opacity-70">{edu.school}</p>
-                <p className="text-[9px] opacity-50">{edu.period}</p>
+                <h3 className="text-[13px] font-bold">{edu.degree}</h3> {/* was 11px */}
+                <p className="text-[13px] opacity-70">{edu.school}</p> {/* was 11px */}
+                <p className="text-[13px] opacity-50">{edu.period}</p> {/* was 11px */}
               </div>
             ))}
           </div>
@@ -114,7 +114,7 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
         {skillCategories && skillCategories.length > 0 ? (
           <section>
             <h2
-              className="text-[9px] font-bold uppercase tracking-widest mb-3"
+              className="text-[12px] font-bold uppercase tracking-widest mb-3" // was 11px
               style={{ color: brandingColor }}
             >
               Skills
@@ -123,12 +123,12 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
               {skillCategories.map(({ category, items }, i) => (
                 <div key={i}>
                   <span
-                    className="text-[9px] font-semibold"
+                    className="text-[13px] font-semibold" // was 11px
                     style={{ color: brandingColor }}
                   >
                     {category}:{" "}
                   </span>
-                  <span className="text-[9px] opacity-80">{items}</span>
+                  <span className="text-[13px] opacity-80">{items}</span> {/* was 11px */}
                 </div>
               ))}
             </div>

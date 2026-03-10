@@ -202,10 +202,13 @@ Once I provide it, tailor my CV with the following rules:
 - Clear achievements with measurable impact wherever possible
 - ATS-optimized: naturally integrate keywords from the JD
 - Highlight relevant technologies mentioned in the JD
-- Maximum 1 page
+- Maximum 1-2 pages
 - Tone: professional, calm, concise
 - Reduce management/leadership tone if this is a developer or technical role
 - Emphasize: learning mindset, collaboration, technical contribution
+- Education section must include how much of the degree has been completed so far (e.g., expected graduation year or credits completed)
+- Include a Projects section: list technical and personal projects that demonstrate relevant skills, with a short description of each
+- Give more space to relevant experience, less to unrelated roles - junior applicants do not need to treat all work history equally
 - Apply all Humanized Writing Rules above without exception
 
 Step 4: After the first version, optimize further:
@@ -258,7 +261,7 @@ Apply these constraints:
 FINAL OUTPUT CHECKLIST
 
 Before we finish, confirm the following are ready:
-- CV Final Version (1 page, PDF-ready)
+- CV Final Version (1-2 pages, PDF-ready)
 - Cover Letter (1 page, PDF-ready)
 
 CRITICAL: When you provide the final CV and Cover Letter, you MUST provide them in a structured JSON format within code blocks labeled \`\`\`json_cv and \`\`\`json_cover_letter respectively. This allows the UI to generate the PDF automatically with the branding color.
@@ -281,7 +284,15 @@ Example CV format:
     {
       "degree": "Degree Name",
       "school": "School Name",
-      "period": "Start - End"
+      "period": "Start - End",
+      "note": "e.g., Expected graduation 2026 / 120 of 180 credits completed"
+    }
+  ],
+  "projects": [
+    {
+      "name": "Project Name",
+      "description": "What it does and what it demonstrates",
+      "tech": ["Tech 1", "Tech 2"]
     }
   ],
   "skills": ["Skill 1", "Skill 2"]
@@ -302,13 +313,14 @@ Example Cover Letter format:
 
 FINNISH JOB APPLICATION PRINCIPLES (apply throughout):
 
-- Never exceed 1 page (especially for tech roles)
+- Never exceed 1-2 pages (especially for tech roles)
 - Avoid flowery American-style language
 - Do not oversell or exaggerate achievements
 - Focus on impact, responsibility, and concrete results
 - Demonstrate autonomy AND teamwork ability
 - Show long-term commitment signals where appropriate
-- For student/junior roles: emphasize eagerness to learn and contribute technically`;
+- For student/junior roles: emphasize eagerness to learn and contribute technically
+- Match the CV's skills to the job description as closely as possible (the job description will be the key points), so the employer cannot deny your application`;
 
 // ---------------------------------------------------------------------------
 // CHAT HISTORY
