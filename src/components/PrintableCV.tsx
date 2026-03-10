@@ -10,25 +10,42 @@ function parseSkillCategories(
   skills: string[],
 ): { category: string; items: string }[] {
   const raw = skills.join(" ");
+  console.log("[parseSkillCategories] Raw joined string:", raw);
+  
   // Split wherever a word boundary precedes a capitalized category label followed by ":"
   // e.g. "JavaScriptBackend:" → split before "Backend:"
   const parts = raw.split(/(?<=[a-z\d\)])\s*(?=[A-Z][^:]+:)/);
-  return parts
+  console.log("[parseSkillCategories] Parts after regex split:", parts);
+  
+  const result = parts
     .map((part) => {
       const colonIdx = part.indexOf(":");
-      if (colonIdx === -1) return null;
+      console.log("[parseSkillCategories] Processing part:", part, "| colonIdx:", colonIdx);
+      if (colonIdx === -1) {
+        console.log("[parseSkillCategories] No colon found in part, returning null");
+        return null;
+      }
       return {
         category: part.slice(0, colonIdx).trim(),
         items: part.slice(colonIdx + 1).trim(),
       };
     })
     .filter(Boolean) as { category: string; items: string }[];
+    
+  console.log("[parseSkillCategories] Final filtered result:", result);
+  return result;
 }
 
 export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
-  const skillCategories = parseSkillCategories(
-    Array.isArray(cvData.skills) ? cvData.skills : [cvData.skills],
-  );
+  // Log skill data for debugging
+  console.log("[PrintableCV] Raw cvData.skills:", cvData.skills);
+  
+  const rawSkills = Array.isArray(cvData.skills) ? cvData.skills : [cvData.skills];
+  console.log("[PrintableCV] Processed rawSkills array:", rawSkills);
+  
+  const skillCategories = parseSkillCategories(rawSkills);
+  console.log("[PrintableCV] Parsed skillCategories:", skillCategories);
+  console.log("[PrintableCV] skillCategories.length:", skillCategories?.length ?? 0);
 
   return (
     <div

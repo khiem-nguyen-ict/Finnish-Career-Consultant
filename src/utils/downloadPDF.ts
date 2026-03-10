@@ -54,8 +54,12 @@ export async function downloadPDF(
         const fullHeight = el.scrollHeight;
         const elWidth = el.getBoundingClientRect().width;
 
+        // Scale 1.5 instead of 2: still sharp enough for print (144 dpi effective)
+        // but reduces canvas pixel count by ~44%, significantly shrinking the output file.
+        const CAPTURE_SCALE = 1.5;
+
         const canvas = await html2canvas(el, {
-            scale: 2,
+            scale: CAPTURE_SCALE,
             useCORS: true,
             backgroundColor: "#ffffff",
             width: elWidth,
@@ -117,7 +121,6 @@ export async function downloadPDF(
         const contentH = pageH - marginTop - marginBottom;
 
         // Derive px-per-mm ratio from actual canvas width vs PDF content width.
-        // canvas.width = elWidth * scale (e.g. 793.7px * 2 = 1587.4px)
         const pxPerMm = canvas.width / contentW;
 
         // FIX 3: Subtract a 2px buffer before computing page height in pixels.
@@ -133,7 +136,6 @@ export async function downloadPDF(
             if (page > 0) pdf.addPage();
 
             // Pixel boundaries for this page's slice.
-            // srcYpx is derived from integer multiples to avoid cumulative drift.
             const srcYpx = page * pageHeightPx;
             const endYpx = Math.min(srcYpx + pageHeightPx, canvas.height); // Clamp last page
             const sliceHpx = endYpx - srcYpx;
@@ -142,11 +144,14 @@ export async function downloadPDF(
             const sliceHmm = sliceHpx / pxPerMm;
 
             // Crop the canvas to only this page's vertical slice.
+            // Fill with white first so JPEG has no transparent/black bleed artifacts.
             const sliceCanvas = document.createElement("canvas");
             sliceCanvas.width = canvas.width;
             sliceCanvas.height = sliceHpx;
 
             const ctx = sliceCanvas.getContext("2d")!;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
             ctx.drawImage(
                 canvas,
                 0, srcYpx,              // Source: start at this page's Y offset
@@ -155,10 +160,12 @@ export async function downloadPDF(
                 canvas.width, sliceHpx,
             );
 
-            const imgData = sliceCanvas.toDataURL("image/png");
+            // JPEG at quality 0.92: visually lossless for text/CV content,
+            // typically 5–10x smaller than the equivalent PNG.
+            const imgData = sliceCanvas.toDataURL("image/jpeg", 0.92);
 
             // Place the image within the margin boundaries on the PDF page.
-            pdf.addImage(imgData, "PNG", marginLeft, marginTop, contentW, sliceHmm);
+            pdf.addImage(imgData, "JPEG", marginLeft, marginTop, contentW, sliceHmm);
         }
 
         pdf.save(`${filename}.pdf`);

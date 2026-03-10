@@ -20,7 +20,9 @@ export default function StripeBuyButton() {
         buy-button-id="buy_btn_1T7TfgCaZvufzT3gD8qKI91a"
         publishable-key="pk_live_51SEkk1CaZvufzT3gwRGabMcW7Xog0ESo6AgEnHTqQ0On18uw8OFt1jc6i1muQEqZLbAg6Sb52V5nyBeYjrVaP4fk00BR0WuJXS"
       />
-      <p className="text-[12px] text-center text-black/50 max-w-md leading-relaxed">
+      <p className="text-[14px] text-center text-black/50 max-w-md leading-relaxed">
+        <strong>Support:</strong> If this app helped you, please buy me a coffee
+        ☕ to support further development. <br />
         <strong>How it works:</strong> This is a one-time payment to unlock and
         download your AI-optimized CV and Cover Letter for a single application
         session. Each new download requires a one-time payment to cover AI
