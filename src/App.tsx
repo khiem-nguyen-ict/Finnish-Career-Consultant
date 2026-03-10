@@ -53,6 +53,7 @@ export default function App({ initialPayload }: AppProps) {
   );
 
   const [brandingColor, setBrandingColor] = useState("#000000");
+  const [targetCompany, setTargetCompany] = useState("");
   const [cvData, setCvData] = useState<CVData | null>(null);
   const [coverLetterData, setCoverLetterData] =
     useState<CoverLetterData | null>(null);
@@ -306,21 +307,33 @@ export default function App({ initialPayload }: AppProps) {
   };
 
   // ─── PDF helpers ──────────────────────────────────────────────────────────────
-  const handleDownloadCV = () =>
+  const handleDownloadCV = () => {
+    const companyName = targetCompany.replace(/\s+/g, "_");
+    const fileName = companyName
+      ? `${cvData!.name.replace(/\s+/g, "_")}_${companyName}_CV`
+      : `${cvData!.name.replace(/\s+/g, "_")}_CV`;
+
     downloadPDF(
       cvPrintRef,
-      `${cvData!.name.replace(/\s+/g, "_")}_CV`,
+      fileName,
       () => setIsGeneratingPDF(true),
       () => setIsGeneratingPDF(false),
     );
+  };
 
-  const handleDownloadCoverLetter = () =>
+  const handleDownloadCoverLetter = () => {
+    const companyName = coverLetterData?.company?.replace(/\s+/g, "_") ?? "";
+    const fileName = companyName
+      ? `${(cvData?.name ?? "Applicant").replace(/\s+/g, "_")}_${companyName}_Cover_Letter`
+      : `${(cvData?.name ?? "Applicant").replace(/\s+/g, "_")}_Cover_Letter`;
+
     downloadPDF(
       clPrintRef,
-      `${(cvData?.name ?? "Applicant").replace(/\s+/g, "_")}_Cover_Letter`,
+      fileName,
       () => setIsGeneratingPDF(true),
       () => setIsGeneratingPDF(false),
     );
+  };
 
   const hasCVBeenUploaded = messages.some(
     (m) => m.role === "user" && m.content.includes("Here is my CV"),
@@ -411,8 +424,10 @@ export default function App({ initialPayload }: AppProps) {
                 cvData={cvData}
                 coverLetterData={coverLetterData}
                 brandingColor={brandingColor}
+                targetCompany={targetCompany}
                 isGeneratingPDF={isGeneratingPDF}
                 onColorChange={setBrandingColor}
+                onTargetCompanyChange={setTargetCompany}
                 onDownloadCV={handleDownloadCV}
                 onDownloadCoverLetter={handleDownloadCoverLetter}
               />

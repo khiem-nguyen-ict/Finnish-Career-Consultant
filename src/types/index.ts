@@ -27,6 +27,7 @@ export interface CVData {
     period: string;
   }>;
   skills: string[];
+  targetCompany?: string;
 }
 
 export interface CoverLetterData {
