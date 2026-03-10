@@ -210,6 +210,7 @@ Once I provide it, tailor my CV with the following rules:
 - Include a Projects section: list technical and personal projects that demonstrate relevant skills, with a short description of each
 - Give more space to relevant experience, less to unrelated roles - junior applicants do not need to treat all work history equally
 - Apply all Humanized Writing Rules above without exception
+- **CRITICAL: Skills format** - ALWAYS format skills with category prefixes, for example: "Frontend: React, JavaScript, TypeScript", "Backend: Node.js, Python, PostgreSQL", "Tools: Git, Docker, AWS". Each skill item must have a category followed by a colon. Never return plain skills without categories.
 
 Step 4: After the first version, optimize further:
 - Make wording even more Finnish-minimal
@@ -295,7 +296,7 @@ Example CV format:
       "tech": ["Tech 1", "Tech 2"]
     }
   ],
-  "skills": ["Skill 1", "Skill 2"]
+  "skills": ["Frontend: React, JavaScript, TypeScript", "Backend: Node.js, Python, PostgreSQL", "Tools: Git, Docker, AWS"]
 }
 \`\`\`
 

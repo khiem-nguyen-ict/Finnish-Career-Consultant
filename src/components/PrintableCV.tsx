@@ -6,6 +6,7 @@ interface Props {
 
 // Splits concatenated skill string like "ReactJS, JavaScriptBackend: Node.js"
 // into proper category groups: ["Frontend: ReactJS", "Backend: Node.js", ...]
+// Also handles skills without categories by assigning them to "Other Skills"
 function parseSkillCategories(
   skills: string[],
 ): { category: string; items: string }[] {
@@ -17,22 +18,63 @@ function parseSkillCategories(
   const parts = raw.split(/(?<=[a-z\d\)])\s*(?=[A-Z][^:]+:)/);
   console.log("[parseSkillCategories] Parts after regex split:", parts);
   
-  const result = parts
-    .map((part) => {
-      const colonIdx = part.indexOf(":");
-      console.log("[parseSkillCategories] Processing part:", part, "| colonIdx:", colonIdx);
-      if (colonIdx === -1) {
-        console.log("[parseSkillCategories] No colon found in part, returning null");
-        return null;
-      }
-      return {
-        category: part.slice(0, colonIdx).trim(),
-        items: part.slice(colonIdx + 1).trim(),
-      };
-    })
-    .filter(Boolean) as { category: string; items: string }[];
+  // First pass: categorize skills with colons
+  const categorized: { category: string; items: string }[] = [];
+  // Collect skills without categories
+  const uncategorizedSkills: string[] = [];
+  
+  parts.forEach((part) => {
+    // Clean up any leading colons or malformed prefixes
+    let cleanedPart = part.trim();
     
-  console.log("[parseSkillCategories] Final filtered result:", result);
+    // Handle case where AI returns skills starting with ":" like ":React, Node.js"
+    // Also handle "Frontend:" without actual skills after it
+    if (cleanedPart.startsWith(":")) {
+      cleanedPart = cleanedPart.substring(1).trim();
+      console.log("[parseSkillCategories] Cleaned leading colon, now:", cleanedPart);
+    }
+    
+    // Skip empty parts
+    if (!cleanedPart) return;
+    
+    const colonIdx = cleanedPart.indexOf(":");
+    console.log("[parseSkillCategories] Processing part:", cleanedPart, "| colonIdx:", colonIdx);
+    
+    if (colonIdx === -1) {
+      // No colon found - this is an uncategorized skill
+      console.log("[parseSkillCategories] No colon found, adding to uncategorized:", cleanedPart);
+      uncategorizedSkills.push(cleanedPart);
+    } else {
+      // Check if there's actually content after the colon
+      const category = cleanedPart.slice(0, colonIdx).trim();
+      const items = cleanedPart.slice(colonIdx + 1).trim();
+      
+      if (category && items) {
+        categorized.push({ category, items });
+      } else if (category && !items) {
+        // Category exists but no items after it - treat as uncategorized
+        console.log("[parseSkillCategories] Category without items, adding to uncategorized:", category);
+        uncategorizedSkills.push(category);
+      } else {
+        // Empty or malformed - skip
+        console.log("[parseSkillCategories] Empty/malformed part, skipping:", cleanedPart);
+      }
+    }
+  });
+  
+  console.log("[parseSkillCategories] Categorized:", categorized);
+  console.log("[parseSkillCategories] Uncategorized skills:", uncategorizedSkills);
+  
+  // If we have uncategorized skills, add them as "Other Skills" at the end
+  const result = [...categorized];
+  if (uncategorizedSkills.length > 0) {
+    result.push({
+      category: "Other Skills",
+      items: uncategorizedSkills.join(", "),
+    });
+  }
+  
+  console.log("[parseSkillCategories] Final result:", result);
   return result;
 }
 
