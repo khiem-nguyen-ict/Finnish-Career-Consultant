@@ -26,7 +26,12 @@ export interface CVData {
     school: string;
     period: string;
   }>;
-  skills: string[];
+  projects?: Array<{
+    name: string;
+    description: string;
+    tech: string[];
+  }>;
+  technicalSkills: string[];
   targetCompany?: string;
 }
 

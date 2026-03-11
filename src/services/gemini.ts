@@ -207,7 +207,7 @@ Once I provide it, tailor my CV with the following rules:
 - Reduce management/leadership tone if this is a developer or technical role
 - Emphasize: learning mindset, collaboration, technical contribution
 - Education section must include how much of the degree has been completed so far (e.g., expected graduation year or credits completed)
-- Include a Projects section: list technical and personal projects that demonstrate relevant skills, with a short description of each
+- Include a Projects section: list technical and personal projects that demonstrate RELEVANT skills matching the job description. Only include projects that align with the JD requirements - filter out unrelated projects. Each project should include name, description, and tech stack used.
 - Give more space to relevant experience, less to unrelated roles - junior applicants do not need to treat all work history equally
 - Apply all Humanized Writing Rules above without exception
 - **CRITICAL: Skills format** - ALWAYS format skills with category prefixes, for example: "Frontend: React, JavaScript, TypeScript", "Backend: Node.js, Python, PostgreSQL", "Tools: Git, Docker, AWS". Each skill item must have a category followed by a colon. Never return plain skills without categories.
@@ -296,7 +296,7 @@ Example CV format:
       "tech": ["Tech 1", "Tech 2"]
     }
   ],
-  "skills": ["Frontend: React, JavaScript, TypeScript", "Backend: Node.js, Python, PostgreSQL", "Tools: Git, Docker, AWS"]
+  "technicalSkills": ["Frontend: React, JavaScript, TypeScript", "Backend: Node.js, Python, PostgreSQL", "Tools: Git, Docker, AWS"]
 }
 \`\`\`
 
@@ -321,6 +321,7 @@ FINNISH JOB APPLICATION PRINCIPLES (apply throughout):
 - Demonstrate autonomy AND teamwork ability
 - Show long-term commitment signals where appropriate
 - For student/junior roles: emphasize eagerness to learn and contribute technically
+- Write humanized, short, and direct content for a Finnish audience.
 - Match the CV's skills to the job description as closely as possible (the job description will be the key points), so the employer cannot deny your application`;
 
 // ---------------------------------------------------------------------------

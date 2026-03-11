@@ -193,10 +193,10 @@ export default function App({ initialPayload }: AppProps) {
       if (cv) {
         const normalized: CVData = {
           ...cv,
-          skills: Array.isArray(cv.skills)
-            ? cv.skills
-            : typeof cv.skills === "string"
-              ? (cv.skills as string)
+          technicalSkills: Array.isArray(cv.technicalSkills)
+            ? cv.technicalSkills
+            : typeof cv.technicalSkills === "string"
+              ? (cv.technicalSkills as string)
                   .split(",")
                   .map((s) => s.trim())
                   .filter(Boolean)
@@ -212,6 +212,16 @@ export default function App({ initialPayload }: AppProps) {
               }))
             : [],
           education: Array.isArray(cv.education) ? cv.education : [],
+          projects: Array.isArray(cv.projects)
+            ? cv.projects.map((proj) => ({
+                ...proj,
+                tech: Array.isArray(proj.tech)
+                  ? proj.tech
+                  : typeof proj.tech === "string"
+                    ? (proj.tech as string).split(",").map((s) => s.trim()).filter(Boolean)
+                    : [],
+              }))
+            : undefined,
         };
         setCvData(normalized);
       }

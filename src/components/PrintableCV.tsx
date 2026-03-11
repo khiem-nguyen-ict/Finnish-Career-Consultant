@@ -6,11 +6,11 @@ interface Props {
 
 // Splits concatenated skill string like "ReactJS, JavaScriptBackend: Node.js"
 // into proper category groups: ["Frontend: ReactJS", "Backend: Node.js", ...]
-// Also handles skills without categories by assigning them to "Other Skills"
+// Also handles technicalSkills without categories by assigning them to "Other Skills"
 function parseSkillCategories(
-  skills: string[],
+  technicalSkills: string[],
 ): { category: string; items: string }[] {
-  const raw = skills.join(" ");
+  const raw = technicalSkills.join(" ");
   console.log("[parseSkillCategories] Raw joined string:", raw);
   
   // Split wherever a word boundary precedes a capitalized category label followed by ":"
@@ -18,17 +18,17 @@ function parseSkillCategories(
   const parts = raw.split(/(?<=[a-z\d\)])\s*(?=[A-Z][^:]+:)/);
   console.log("[parseSkillCategories] Parts after regex split:", parts);
   
-  // First pass: categorize skills with colons
+  // First pass: categorize technicalSkills with colons
   const categorized: { category: string; items: string }[] = [];
-  // Collect skills without categories
+  // Collect technicalSkills without categories
   const uncategorizedSkills: string[] = [];
   
   parts.forEach((part) => {
     // Clean up any leading colons or malformed prefixes
     let cleanedPart = part.trim();
     
-    // Handle case where AI returns skills starting with ":" like ":React, Node.js"
-    // Also handle "Frontend:" without actual skills after it
+    // Handle case where AI returns technicalSkills starting with ":" like ":React, Node.js"
+    // Also handle "Frontend:" without actual technicalSkills after it
     if (cleanedPart.startsWith(":")) {
       cleanedPart = cleanedPart.substring(1).trim();
       console.log("[parseSkillCategories] Cleaned leading colon, now:", cleanedPart);
@@ -63,9 +63,9 @@ function parseSkillCategories(
   });
   
   console.log("[parseSkillCategories] Categorized:", categorized);
-  console.log("[parseSkillCategories] Uncategorized skills:", uncategorizedSkills);
+  console.log("[parseSkillCategories] Uncategorized technicalSkills:", uncategorizedSkills);
   
-  // If we have uncategorized skills, add them as "Other Skills" at the end
+  // If we have uncategorized technicalSkills, add them as "Other Skills" at the end
   const result = [...categorized];
   if (uncategorizedSkills.length > 0) {
     result.push({
@@ -80,9 +80,9 @@ function parseSkillCategories(
 
 export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
   // Log skill data for debugging
-  console.log("[PrintableCV] Raw cvData.skills:", cvData.skills);
+  console.log("[PrintableCV] Raw cvData.technicalSkills:", cvData.technicalSkills);
   
-  const rawSkills = Array.isArray(cvData.skills) ? cvData.skills : [cvData.skills];
+  const rawSkills = Array.isArray(cvData.technicalSkills) ? cvData.technicalSkills : [cvData.technicalSkills];
   console.log("[PrintableCV] Processed rawSkills array:", rawSkills);
   
   const skillCategories = parseSkillCategories(rawSkills);
@@ -149,6 +149,34 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
           ))}
         </div>
       </section>
+
+      {/* Projects */}
+      {cvData.projects && cvData.projects.length > 0 && (
+        <section className="mb-5">
+          <h2
+            className="text-[12px] font-bold uppercase tracking-widest mb-3"
+            style={{ color: brandingColor }}
+          >
+            Projects
+          </h2>
+          <div className="space-y-3">
+            {cvData.projects.map((project: any, i: number) => (
+              <div key={i}>
+                <h3 className="text-[14px] font-bold">{project.name}</h3>
+                <p className="text-[13px] opacity-80 mb-1 leading-snug">
+                  {project.description}
+                </p>
+                {project.tech && Array.isArray(project.tech) && (
+                  <p className="text-[12px] opacity-60">
+                    <span className="font-semibold">Tech: </span>
+                    {project.tech.join(", ")}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Education + Skills */}
       <div className="grid grid-cols-2 gap-10 mb-12">
