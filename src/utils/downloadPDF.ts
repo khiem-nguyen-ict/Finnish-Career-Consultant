@@ -123,21 +123,26 @@ export async function downloadPDF(
         // Derive px-per-mm ratio from actual canvas width vs PDF content width.
         const pxPerMm = canvas.width / contentW;
 
-        // FIX 3: Subtract a 2px buffer before computing page height in pixels.
-        // When converting mm → px → mm → jsPDF internal points, floating-point
-        // rounding accumulates across pages and can cause the last rendered row of
-        // each slice to overflow the PDF page boundary by a fraction of a mm,
-        // producing a consistent ~1–2px clip at the bottom of every page.
-        // The 2px buffer keeps each slice safely within the content area.
-        const pageHeightPx = Math.floor(contentH * pxPerMm) - 2;
-        const totalPages = Math.ceil(canvas.height / pageHeightPx);
+        // FIX 3: Add a 10px overlap between pages to prevent content from being cut at page boundaries.
+        // This ensures that content spanning across page breaks is fully captured.
+        // Also add a larger buffer (10px instead of 2px) to account for floating-point rounding.
+        const PAGE_OVERLAP_PX = 10;
+        const pageHeightPx = Math.floor(contentH * pxPerMm) - 10;
+        const effectivePageHeight = pageHeightPx - PAGE_OVERLAP_PX;
+        const totalPages = Math.ceil(canvas.height / effectivePageHeight);
 
         for (let page = 0; page < totalPages; page++) {
             if (page > 0) pdf.addPage();
 
             // Pixel boundaries for this page's slice.
-            const srcYpx = page * pageHeightPx;
-            const endYpx = Math.min(srcYpx + pageHeightPx, canvas.height); // Clamp last page
+            // For pages after the first, start earlier to include overlap from previous page
+            // This ensures content at page boundaries isn't cut.
+            const srcYpx = page === 0 
+                ? 0 
+                : page * effectivePageHeight - PAGE_OVERLAP_PX;
+            // Add overlap at the end for all pages except the last
+            const overlap = page < totalPages - 1 ? PAGE_OVERLAP_PX : 0;
+            const endYpx = Math.min(srcYpx + pageHeightPx + overlap, canvas.height);
             const sliceHpx = endYpx - srcYpx;
 
             // Convert slice height from px back to mm for jsPDF addImage.
@@ -165,7 +170,9 @@ export async function downloadPDF(
             const imgData = sliceCanvas.toDataURL("image/jpeg", 0.92);
 
             // Place the image within the margin boundaries on the PDF page.
-            pdf.addImage(imgData, "JPEG", marginLeft, marginTop, contentW, sliceHmm);
+            // For pages after the first, shift up by the overlap amount to avoid duplicate content.
+            const yOffset = page === 0 ? marginTop : marginTop - (PAGE_OVERLAP_PX / pxPerMm);
+            pdf.addImage(imgData, "JPEG", marginLeft, yOffset, contentW, sliceHmm);
         }
 
         pdf.save(`${filename}.pdf`);

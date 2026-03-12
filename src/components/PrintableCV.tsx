@@ -4,68 +4,36 @@ interface Props {
   cvData: any;
 }
 
-// Splits concatenated skill string like "ReactJS, JavaScriptBackend: Node.js"
-// into proper category groups: ["Frontend: ReactJS", "Backend: Node.js", ...]
-// Also handles technicalSkills without categories by assigning them to "Other Skills"
+// Simple parser: each string is already "Category: items"
+// Just split by first ":" to get category and items
 function parseSkillCategories(
   technicalSkills: string[],
 ): { category: string; items: string }[] {
-  const raw = technicalSkills.join(" ");
-  console.log("[parseSkillCategories] Raw joined string:", raw);
-  
-  // Split wherever a word boundary precedes a capitalized category label followed by ":"
-  // e.g. "JavaScriptBackend:" → split before "Backend:"
-  const parts = raw.split(/(?<=[a-z\d\)])\s*(?=[A-Z][^:]+:)/);
-  console.log("[parseSkillCategories] Parts after regex split:", parts);
-  
-  // First pass: categorize technicalSkills with colons
   const categorized: { category: string; items: string }[] = [];
-  // Collect technicalSkills without categories
   const uncategorizedSkills: string[] = [];
-  
-  parts.forEach((part) => {
-    // Clean up any leading colons or malformed prefixes
-    let cleanedPart = part.trim();
-    
-    // Handle case where AI returns technicalSkills starting with ":" like ":React, Node.js"
-    // Also handle "Frontend:" without actual technicalSkills after it
-    if (cleanedPart.startsWith(":")) {
-      cleanedPart = cleanedPart.substring(1).trim();
-      console.log("[parseSkillCategories] Cleaned leading colon, now:", cleanedPart);
-    }
-    
-    // Skip empty parts
-    if (!cleanedPart) return;
-    
-    const colonIdx = cleanedPart.indexOf(":");
-    console.log("[parseSkillCategories] Processing part:", cleanedPart, "| colonIdx:", colonIdx);
-    
+
+  technicalSkills.forEach((skill) => {
+    const trimmed = skill.trim();
+    if (!trimmed) return;
+
+    const colonIdx = trimmed.indexOf(":");
+
     if (colonIdx === -1) {
-      // No colon found - this is an uncategorized skill
-      console.log("[parseSkillCategories] No colon found, adding to uncategorized:", cleanedPart);
-      uncategorizedSkills.push(cleanedPart);
+      // No colon - treat as uncategorized skill
+      uncategorizedSkills.push(trimmed);
     } else {
-      // Check if there's actually content after the colon
-      const category = cleanedPart.slice(0, colonIdx).trim();
-      const items = cleanedPart.slice(colonIdx + 1).trim();
-      
+      const category = trimmed.slice(0, colonIdx).trim();
+      const items = trimmed.slice(colonIdx + 1).trim();
+
       if (category && items) {
         categorized.push({ category, items });
       } else if (category && !items) {
-        // Category exists but no items after it - treat as uncategorized
-        console.log("[parseSkillCategories] Category without items, adding to uncategorized:", category);
+        // Category without items
         uncategorizedSkills.push(category);
-      } else {
-        // Empty or malformed - skip
-        console.log("[parseSkillCategories] Empty/malformed part, skipping:", cleanedPart);
       }
     }
   });
-  
-  console.log("[parseSkillCategories] Categorized:", categorized);
-  console.log("[parseSkillCategories] Uncategorized technicalSkills:", uncategorizedSkills);
-  
-  // If we have uncategorized technicalSkills, add them as "Other Skills" at the end
+
   const result = [...categorized];
   if (uncategorizedSkills.length > 0) {
     result.push({
@@ -73,27 +41,22 @@ function parseSkillCategories(
       items: uncategorizedSkills.join(", "),
     });
   }
-  
-  console.log("[parseSkillCategories] Final result:", result);
+
   return result;
 }
 
 export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
-  // Log skill data for debugging
-  console.log("[PrintableCV] Raw cvData.technicalSkills:", cvData.technicalSkills);
-  
-  const rawSkills = Array.isArray(cvData.technicalSkills) ? cvData.technicalSkills : [cvData.technicalSkills];
-  console.log("[PrintableCV] Processed rawSkills array:", rawSkills);
-  
+  const rawSkills = Array.isArray(cvData.technicalSkills) 
+    ? cvData.technicalSkills 
+    : [cvData.technicalSkills];
+
   const skillCategories = parseSkillCategories(rawSkills);
-  console.log("[PrintableCV] Parsed skillCategories:", skillCategories);
-  console.log("[PrintableCV] skillCategories.length:", skillCategories?.length ?? 0);
 
   return (
     <div
       ref={cvPrintRef}
       className="w-[210mm] bg-white text-black font-sans"
-      style={{ color: "#000", fontSize: "15px" }} // was 13px
+      style={{ color: "#000", fontSize: "15px" }}
     >
       {/* Header */}
       <header
@@ -101,29 +64,29 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
         style={{ borderColor: brandingColor }}
       >
         <h1
-          className="text-3xl font-bold mb-1 uppercase tracking-tight" // was text-2xl
+          className="text-3xl font-bold mb-1 uppercase tracking-tight"
           style={{ color: brandingColor }}
         >
           {cvData.name}
         </h1>
-        <p className="text-[15px] opacity-70">{cvData.contact}</p> {/* was 13px */}
+        <p className="text-[15px] opacity-70">{cvData.contact}</p>
       </header>
 
       {/* Summary */}
       <section className="mb-5">
         <h2
-          className="text-[12px] font-bold uppercase tracking-widest mb-2" // was 11px
+          className="text-[12px] font-bold uppercase tracking-widest mb-2"
           style={{ color: brandingColor }}
         >
           Summary
         </h2>
-        <p className="text-[15px] leading-snug">{cvData.summary}</p> {/* was 13px */}
+        <p className="text-[15px] leading-snug">{cvData.summary}</p>
       </section>
 
       {/* Experience */}
       <section className="mb-5">
         <h2
-          className="text-[12px] font-bold uppercase tracking-widest mb-3" // was 11px
+          className="text-[12px] font-bold uppercase tracking-widest mb-3"
           style={{ color: brandingColor }}
         >
           Experience
@@ -132,15 +95,15 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
           {cvData.experience.map((exp: any, i: number) => (
             <div key={i}>
               <div className="flex justify-between items-baseline mb-0.5">
-                <h3 className="text-[15px] font-bold">{exp.title}</h3> {/* was 13px */}
-                <span className="text-[13px] opacity-50">{exp.period}</span> {/* was 11px */}
+                <h3 className="text-[15px] font-bold">{exp.title}</h3>
+                <span className="text-[13px] opacity-50">{exp.period}</span>
               </div>
-              <p className="text-[13px] font-medium mb-1 opacity-70"> {/* was 11px */}
+              <p className="text-[13px] font-medium mb-1 opacity-70">
                 {exp.company}
               </p>
               <ul className="list-disc list-outside ml-4 space-y-0.5">
                 {exp.description.map((bullet: string, j: number) => (
-                  <li key={j} className="text-[13px] leading-snug"> {/* was 11px */}
+                  <li key={j} className="text-[13px] leading-snug">
                     {bullet}
                   </li>
                 ))}
@@ -182,7 +145,7 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
       <div className="grid grid-cols-2 gap-10 mb-12">
         <section>
           <h2
-            className="text-[12px] font-bold uppercase tracking-widest mb-3" // was 11px
+            className="text-[12px] font-bold uppercase tracking-widest mb-3"
             style={{ color: brandingColor }}
           >
             Education
@@ -190,9 +153,9 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
           <div className="space-y-3">
             {cvData.education.map((edu: any, i: number) => (
               <div key={i}>
-                <h3 className="text-[13px] font-bold">{edu.degree}</h3> {/* was 11px */}
-                <p className="text-[13px] opacity-70">{edu.school}</p> {/* was 11px */}
-                <p className="text-[13px] opacity-50">{edu.period}</p> {/* was 11px */}
+                <h3 className="text-[13px] font-bold">{edu.degree}</h3>
+                <p className="text-[13px] opacity-70">{edu.school}</p>
+                <p className="text-[13px] opacity-50">{edu.period}</p>
               </div>
             ))}
           </div>
@@ -201,7 +164,7 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
         {skillCategories && skillCategories.length > 0 ? (
           <section>
             <h2
-              className="text-[12px] font-bold uppercase tracking-widest mb-3" // was 11px
+              className="text-[12px] font-bold uppercase tracking-widest mb-3"
               style={{ color: brandingColor }}
             >
               Skills
@@ -210,12 +173,12 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
               {skillCategories.map(({ category, items }, i) => (
                 <div key={i}>
                   <span
-                    className="text-[13px] font-semibold" // was 11px
+                    className="text-[13px] font-semibold"
                     style={{ color: brandingColor }}
                   >
                     {category}:{" "}
                   </span>
-                  <span className="text-[13px] opacity-80">{items}</span> {/* was 11px */}
+                  <span className="text-[13px] opacity-80">{items}</span>
                 </div>
               ))}
             </div>
