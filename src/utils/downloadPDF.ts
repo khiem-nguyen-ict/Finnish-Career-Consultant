@@ -3,8 +3,53 @@ import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
 
 /**
+ * Finds a safe horizontal cut line near expectedY
+ * to avoid cutting through text.
+ */
+function findSafeCut(
+    canvas: HTMLCanvasElement,
+    expectedY: number,
+    searchUp = 40,
+): number {
+    const ctx = canvas.getContext("2d")!;
+    const width = canvas.width;
+
+    const start = Math.max(0, expectedY - searchUp);
+    const end = Math.min(canvas.height - 1, expectedY);
+
+    const img = ctx.getImageData(0, start, width, end - start);
+
+    for (let y = end - start - 1; y >= 0; y--) {
+
+        let blank = true;
+
+        for (let x = 0; x < width; x += 8) {
+
+            const i = (y * width + x) * 4;
+
+            const r = img.data[i];
+            const g = img.data[i + 1];
+            const b = img.data[i + 2];
+
+            if (r < 240 || g < 240 || b < 240) {
+                blank = false;
+                break;
+            }
+
+        }
+
+        if (blank) {
+            return start + y;
+        }
+
+    }
+
+    return expectedY;
+}
+
+/**
  * Generates a PDF from a DOM element using html2canvas + jsPDF.
- * Multi-page, no overlap between pages.
+ * Multi-page with safe page breaks.
  */
 export async function downloadPDF(
     ref: RefObject<HTMLDivElement | null>,
@@ -28,12 +73,9 @@ export async function downloadPDF(
 
     try {
 
-        // Expand element fully before capture
         el.style.height = "auto";
         el.style.maxHeight = "none";
         el.style.overflow = "visible";
-
-        // Prevent margin collapse at bottom
         el.style.paddingBottom = "1px";
 
         await new Promise((resolve) =>
@@ -72,7 +114,6 @@ export async function downloadPDF(
                     parent = parent.parentElement;
                 }
 
-                // Replace unsupported oklch / oklab colors
                 element.querySelectorAll<HTMLElement>("*").forEach((el) => {
 
                     const style = window.getComputedStyle(el);
@@ -116,9 +157,9 @@ export async function downloadPDF(
             compress: true,
         });
 
-        const marginTop = 15;
+        const marginTop = 12;
         const marginRight = 18;
-        const marginBottom = 15;
+        const marginBottom = 12;
         const marginLeft = 20;
 
         const pageW = pdf.internal.pageSize.getWidth();
@@ -130,28 +171,30 @@ export async function downloadPDF(
         const pxPerMm = canvas.width / contentW;
         const mmPerPx = 1 / pxPerMm;
 
-        // Height of one PDF page in canvas pixels
         const pageHeightPx = Math.round(contentH * pxPerMm);
 
-        const totalPages = Math.ceil(canvas.height / pageHeightPx);
+        let currentY = 0;
+        let pageIndex = 0;
 
-        for (let page = 0; page < totalPages; page++) {
+        while (currentY < canvas.height) {
 
-            if (page > 0) pdf.addPage();
+            if (pageIndex > 0) pdf.addPage();
 
-            const srcYpx = page * pageHeightPx;
+            let expectedCut = currentY + pageHeightPx;
 
-            const sliceHpx = Math.min(
-                pageHeightPx,
-                canvas.height - srcYpx
+            if (expectedCut < canvas.height) {
+                expectedCut = findSafeCut(canvas, expectedCut);
+            }
+
+            const sliceHeight = Math.min(
+                expectedCut - currentY,
+                canvas.height - currentY
             );
-
-            const sliceHmm = sliceHpx * mmPerPx;
 
             const sliceCanvas = document.createElement("canvas");
 
             sliceCanvas.width = canvas.width;
-            sliceCanvas.height = sliceHpx;
+            sliceCanvas.height = sliceHeight;
 
             const ctx = sliceCanvas.getContext("2d")!;
 
@@ -166,19 +209,21 @@ export async function downloadPDF(
             ctx.drawImage(
                 canvas,
                 0,
-                srcYpx,
+                currentY,
                 canvas.width,
-                sliceHpx,
+                sliceHeight,
                 0,
                 0,
                 canvas.width,
-                sliceHpx,
+                sliceHeight
             );
 
             const imgData = sliceCanvas.toDataURL(
                 "image/jpeg",
                 0.92
             );
+
+            const sliceHmm = sliceHeight * mmPerPx;
 
             pdf.addImage(
                 imgData,
@@ -189,9 +234,11 @@ export async function downloadPDF(
                 sliceHmm
             );
 
-            // Free memory
             sliceCanvas.width = 0;
             sliceCanvas.height = 0;
+
+            currentY = expectedCut;
+            pageIndex++;
         }
 
         pdf.save(`${filename}.pdf`);

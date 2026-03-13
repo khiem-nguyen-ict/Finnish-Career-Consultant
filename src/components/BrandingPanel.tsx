@@ -7,10 +7,8 @@ interface Props {
   cvData: CVData | null;
   coverLetterData: CoverLetterData | null;
   brandingColor: string;
-  targetCompany: string;
   isGeneratingPDF: boolean;
   onColorChange: (color: string) => void;
-  onTargetCompanyChange: (company: string) => void;
   onDownloadCV: () => void;
   onDownloadCoverLetter: () => void;
 }
@@ -19,10 +17,8 @@ export function BrandingPanel({
   cvData,
   coverLetterData,
   brandingColor,
-  targetCompany,
   isGeneratingPDF,
   onColorChange,
-  onTargetCompanyChange,
   onDownloadCV,
   onDownloadCoverLetter,
 }: Props) {
@@ -63,22 +59,6 @@ export function BrandingPanel({
           />
         </div>
       </div>
-
-      {/* Target Company for CV */}
-      {cvData && (
-        <div className="space-y-4">
-          <label className="text-xs font-bold uppercase tracking-widest text-black/40">
-            Target Company (for CV filename)
-          </label>
-          <input
-            type="text"
-            value={targetCompany}
-            onChange={(e) => onTargetCompanyChange(e.target.value)}
-            placeholder="e.g. Nokia, Kone, Rovio..."
-            className="w-full bg-[#f5f5f5] border-none rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-black/5 outline-none"
-          />
-        </div>
-      )}
 
       <StripeBuyButton />
 

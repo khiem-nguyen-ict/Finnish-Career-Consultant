@@ -53,7 +53,6 @@ export default function App({ initialPayload }: AppProps) {
   );
 
   const [brandingColor, setBrandingColor] = useState("#000000");
-  const [targetCompany, setTargetCompany] = useState("");
   const [cvData, setCvData] = useState<CVData | null>(null);
   const [coverLetterData, setCoverLetterData] =
     useState<CoverLetterData | null>(null);
@@ -115,7 +114,7 @@ export default function App({ initialPayload }: AppProps) {
 
     return result;
   }
-  
+
   // ─── Initial greeting ────────────────────────────────────────────────────────
   useEffect(() => {
     const startApp = async () => {
@@ -218,7 +217,10 @@ export default function App({ initialPayload }: AppProps) {
                 tech: Array.isArray(proj.tech)
                   ? proj.tech
                   : typeof proj.tech === "string"
-                    ? (proj.tech as string).split(",").map((s) => s.trim()).filter(Boolean)
+                    ? (proj.tech as string)
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)
                     : [],
               }))
             : undefined,
@@ -318,7 +320,7 @@ export default function App({ initialPayload }: AppProps) {
 
   // ─── PDF helpers ──────────────────────────────────────────────────────────────
   const handleDownloadCV = () => {
-    const companyName = targetCompany.replace(/\s+/g, "_");
+    const companyName = (cvData.company || "").replace(/\s+/g, "_");
     const fileName = companyName
       ? `${cvData!.name.replace(/\s+/g, "_")}_${companyName}_CV`
       : `${cvData!.name.replace(/\s+/g, "_")}_CV`;
@@ -434,10 +436,8 @@ export default function App({ initialPayload }: AppProps) {
                 cvData={cvData}
                 coverLetterData={coverLetterData}
                 brandingColor={brandingColor}
-                targetCompany={targetCompany}
                 isGeneratingPDF={isGeneratingPDF}
                 onColorChange={setBrandingColor}
-                onTargetCompanyChange={setTargetCompany}
                 onDownloadCV={handleDownloadCV}
                 onDownloadCoverLetter={handleDownloadCoverLetter}
               />

@@ -270,6 +270,7 @@ CRITICAL: When you provide the final CV and Cover Letter, you MUST provide them 
 Example CV format:
 \`\`\`json_cv
 {
+  "company": "Company Name",
   "name": "Full Name",
   "contact": "Email | Phone | LinkedIn",
   "summary": "Professional summary...",
@@ -303,7 +304,6 @@ Example CV format:
 Example Cover Letter format:
 \`\`\`json_cover_letter
 {
-  "date": "Date",
   "recipient": "Hiring Manager Name",
   "company": "Company Name",
   "content": "Full cover letter text..."

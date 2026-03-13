@@ -34,6 +34,7 @@ LOCAL_ROOT_DIR="./dist"
 echo "Deploying to host $FTP_HOST with FTP User: $FTP_USER"
 # Remote directories
 REMOTE_ASSETS_DIR="/assets"
+REMOTE_SERVER_DIR="/api"
 REMOTE_ROOT_DIR="/"
 
 # Local directories
@@ -74,6 +75,43 @@ lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
 set ftp:passive-mode on
 set ssl:verify-certificate no
 mirror -R --only-newer --exclude assets --verbose $LOCAL_ROOT_DIR $REMOTE_ROOT_DIR
+bye
+EOF
+
+# -------------------------------
+# Server
+# -------------------------------
+echo "Uploading server files"
+
+# -------------------------------
+# Step 4: Delete remote api dir
+# -------------------------------
+echo "Deleting server files..."
+
+lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
+set ftp:passive-mode on
+set ssl:verify-certificate no
+cd $REMOTE_SERVER_DIR
+glob -a rm -r *
+bye
+EOF
+
+# -------------------------------
+# Step 5: Upload from dist to remote
+# -------------------------------
+echo "Uploading server files..."
+
+lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
+set ftp:passive-mode on
+set ssl:verify-certificate no
+
+mirror -R \
+  --delete \
+  --parallel=5 \
+  --verbose \
+  --exclude-glob "*.sh" \
+  ./api $REMOTE_SERVER_DIR
+
 bye
 EOF
 

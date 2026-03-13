@@ -46,8 +46,8 @@ function parseSkillCategories(
 }
 
 export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
-  const rawSkills = Array.isArray(cvData.technicalSkills) 
-    ? cvData.technicalSkills 
+  const rawSkills = Array.isArray(cvData.technicalSkills)
+    ? cvData.technicalSkills
     : [cvData.technicalSkills];
 
   const skillCategories = parseSkillCategories(rawSkills);
@@ -171,7 +171,7 @@ export function PrintableCV({ cvData, cvPrintRef, brandingColor }: Props) {
             </h2>
             <div className="space-y-2">
               {skillCategories.map(({ category, items }, i) => (
-                <div key={i}>
+                <div key={i} className="leading-[18px]">
                   <span
                     className="text-[13px] font-semibold"
                     style={{ color: brandingColor }}
