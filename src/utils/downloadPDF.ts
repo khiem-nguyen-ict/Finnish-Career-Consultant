@@ -110,9 +110,9 @@ export async function downloadPDF(
 
         const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
-        const marginTop = 18;
+        const marginTop = 15;
         const marginRight = 18;
-        const marginBottom = 18;
+        const marginBottom = 15;
         const marginLeft = 20;
 
         const pageW = pdf.internal.pageSize.getWidth();  // 210mm
