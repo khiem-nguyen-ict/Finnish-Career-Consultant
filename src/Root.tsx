@@ -21,9 +21,15 @@ export default function Root() {
 
       try {
         data = JSON.parse(payload);
-        if (data.jobDescription && data.jobDescription.aboutCompany && data.jobDescription.aboutJob) {
+        if (
+          data.jobDescription &&
+          data.jobDescription.aboutCompany &&
+          data.jobDescription.aboutJob
+        ) {
         } else {
-          console.error("No jobDescription.aboutCompany or jobDescription.aboutJob found in the JSON data! Skip!");
+          console.error(
+            "No jobDescription.aboutCompany or jobDescription.aboutJob found in the JSON data! Skip!",
+          );
           console.log(data);
           return;
         }
@@ -31,13 +37,17 @@ export default function Root() {
         console.error("Invalid JSON data: ", e);
       }
       // 1. Reset Gemini service (module-level state)
-      resetSession();
-
-      // Wait 1 second, then remount App with the new payload
-      setTimeout(() => {
-        setPendingPayload(data);
-        setAppKey((k) => k + 1);
-      }, 1000);
+      resetSession()
+        .then(() => {
+          // Wait 1 second, then remount App with the new payload
+          setTimeout(() => {
+            setPendingPayload(data);
+            setAppKey((k) => k + 1);
+          }, 1000);
+        })
+        .catch((err) => {
+          console.error("Error resetting session:", err);
+        });
     };
 
     window.addEventListener("message", handler);

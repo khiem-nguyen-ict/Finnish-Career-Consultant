@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { AnimatePresence } from "motion/react";
-import { Send, Briefcase } from "lucide-react";
+import { Send } from "lucide-react";
 
 // Types
 import type { Message, CVData, CoverLetterData, Question } from "./types";
@@ -116,10 +116,17 @@ export default function App({ initialPayload }: AppProps) {
   }
 
   // ─── Initial greeting ────────────────────────────────────────────────────────
+
+  const didStart = useRef(false);
+
   useEffect(() => {
+    if (didStart.current) return;
+    didStart.current = true;
+
     const startApp = async () => {
       setIsLoading(true);
       try {
+        console.log("useEffect -> call sendMessage");
         const greeting = await sendMessage(
           "Start Phase 1. Greet me and request the necessary information (JD, website, LinkedIn, position).",
         );
@@ -128,8 +135,7 @@ export default function App({ initialPayload }: AppProps) {
         setMessages([
           {
             role: "assistant",
-            content:
-              "Sorry, I encountered an error starting the session. Please check your API key and try again.",
+            content: "You are not allowed to connect to the CVTailor API!",
           },
         ]);
       } finally {
@@ -158,7 +164,7 @@ export default function App({ initialPayload }: AppProps) {
     setPendingPayload(initialPayload);
     const jobDescription = collectJobDescription(initialPayload);
 
-    //console.log("JD (X Updated): " + jobDescription);
+    console.log("JD (X Updated): " + jobDescription);
     handleSend(
       jobDescription,
       "📋 Data received from the Chrome Extension MatchLens",
@@ -183,7 +189,10 @@ export default function App({ initialPayload }: AppProps) {
     setIsLoading(true);
 
     try {
+      console.log("handleSend -> call sendMessage");
       const response = await sendMessage(messageToSend);
+
+      console.log("APP. RESPONSE", response);
 
       const questions = parseJsonBlock<Question[]>(response, "json_questions");
       if (questions) setPhase2Questions(questions);
@@ -242,6 +251,10 @@ export default function App({ initialPayload }: AppProps) {
         .replace(
           /```json_questions\n[\s\S]*?\n```/,
           "*Interactive questions generated below*",
+        )
+        .replace(
+          /```json_stage_motivation\n[\s\S]*?\n```/,
+          "*Motivation anwers have been noted*",
         )
         .replace(/```json_cv\n[\s\S]*?\n```/, "*CV data generated for PDF*")
         .replace(
@@ -302,6 +315,7 @@ export default function App({ initialPayload }: AppProps) {
     setPhase2Questions(null);
     setPhase2Answers({});
     markMotivationAnswered();
+    console.log("handlePhase2Submit -> handleSend");
     handleSend(
       `Here are my answers to your motivation questions:\n\n${formatted}`,
     );
@@ -312,6 +326,7 @@ export default function App({ initialPayload }: AppProps) {
     if (!uploadedFile) return;
     const { name, content } = uploadedFile;
     clearFile();
+    console.log("handlePhase2Submit -> handleFileSubmit");
     handleSend(
       `Here is my CV (File: ${name}):\n\n${content}`,
       `📄 Uploaded CV: **${name}** (Content sent for analysis)`,
@@ -409,6 +424,7 @@ export default function App({ initialPayload }: AppProps) {
                     const { jobDescription, ...newData } = pendingPayload;
                     const originalCVText = jsonToIndentedText(newData);
                     console.log(originalCVText);
+                    console.log("handleSend -> /* Phase 3: CV upload */");
                     handleSend(
                       `Here is my CV (File: From MatchLens Chrome Extension):\n\n${originalCVText}`,
                       `📄 Uploaded CV: **From MatchLens Chrome Extension** (Content sent for analysis)`,
@@ -452,6 +468,7 @@ export default function App({ initialPayload }: AppProps) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                console.log("handleSend -> /* Input bar */");
                 handleSend();
               }}
               className="relative flex items-center"

@@ -9,7 +9,7 @@ import html2canvas from "html2canvas";
 function findSafeCut(
     canvas: HTMLCanvasElement,
     expectedY: number,
-    searchUp = 40,
+    searchUp = 200,
 ): number {
     const ctx = canvas.getContext("2d")!;
     const width = canvas.width;
@@ -23,7 +23,10 @@ function findSafeCut(
 
         let blank = true;
 
-        for (let x = 0; x < width; x += 8) {
+        let nonWhite = 0;
+        let samples = 0;
+
+        for (let x = 0; x < width; x += 4) {
 
             const i = (y * width + x) * 4;
 
@@ -31,12 +34,18 @@ function findSafeCut(
             const g = img.data[i + 1];
             const b = img.data[i + 2];
 
+            samples++;
+
             if (r < 240 || g < 240 || b < 240) {
-                blank = false;
-                break;
+                nonWhite++;
             }
 
         }
+
+        if (nonWhite / samples < 0.02) {
+            return start + y;
+        }
+
 
         if (blank) {
             return start + y;

@@ -4,7 +4,7 @@ import path from "path";
 
 async function startServer() {
     const app = express();
-    const PORT = 3000;
+    const PORT = 3014;
 
     // API routes
     app.use(express.json({ limit: '10mb' }));

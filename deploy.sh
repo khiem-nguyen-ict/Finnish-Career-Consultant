@@ -1,37 +1,35 @@
 #!/usr/bin/env bash
 
-npm run build
-
-# -------------------------------
-# FTP Deployment Script (Bash)
-# -------------------------------
+run_sed () {
+  sed -i '' "$1" "$2" 2>/dev/null || sed -i "$1" "$2"
+}
 
 # 1. Define the path to your .env file
 ENV_FILE=".env.production"
 
 # 2. Check if the file exists
 if [ ! -f "$ENV_FILE" ]; then
-    echo "Error: $ENV_FILE not found."
+    echo "❌ Error: Environment file $ENV_FILE not found!"
     exit 1
 fi
 
 # 3. Load, strip comments, and remove hidden \r (Carriage Returns)
-# sed 's/\r$//' is the "magic" that fixes the 530 Login error
 export $(grep -v '^#' "$ENV_FILE" | sed 's/\r$//' | xargs)
 
-# 4. Optional: Verify variables are loaded (for your eyes only)
+# 4. Optional: Verify variables are loaded
 if [ -z "$FTP_PASS" ]; then
-    echo "Error: FTP_PASS is empty. Check your .env file."
+    echo "❌ Error: FTP_PASS is empty. Please check your .env file."
     exit 1
 fi
 
-echo "Environment loaded successfully for user: $FTP_USER"
+echo "✅ Environment loaded successfully for user: $FTP_USER"
 
 # Local folders
 LOCAL_ASSETS_DIR="./dist/assets"
 LOCAL_ROOT_DIR="./dist"
 # FTP credentials
-echo "Deploying to host $FTP_HOST with FTP User: $FTP_USER"
+echo "🚀 Starting deployment to $FTP_HOST with user $FTP_USER"
+
 # Remote directories
 REMOTE_ASSETS_DIR="/assets"
 REMOTE_SERVER_DIR="/api"
@@ -41,10 +39,23 @@ REMOTE_ROOT_DIR="/"
 LOCAL_ASSETS_DIR="./dist/assets"
 LOCAL_ROOT_DIR="./dist"
 
+BUILD=$(date +"%Y%m%d%H%M%S")
+API_VERSION="v$APP_VERSION.$BUILD"
+
+echo "🏗️ Buidling frontend package..."
+
+for file in ./*.json; do
+  [ -f "$file" ] || continue   # skip if no match
+  echo "📄 Processing Package JSON file: $file"
+  run_sed "s|\"version\": \"0.0.0\"|\"version\": \"$APP_VERSION\"|g" "$file"
+done
+
+npm run build
+
 # -------------------------------
 # Step 1: Delete remote /assets contents
 # -------------------------------
-echo "Deleting remote assets..."
+echo "🗑️ Deleting remote assets folder: $REMOTE_ASSETS_DIR ..."
 
 lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
 set ftp:passive-mode on
@@ -57,7 +68,7 @@ EOF
 # -------------------------------
 # Step 2: Upload assets
 # -------------------------------
-echo "Uploading assets..."
+echo "📤 Uploading new assets to $REMOTE_ASSETS_DIR ..."
 
 lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
 set ftp:passive-mode on
@@ -69,7 +80,7 @@ EOF
 # -------------------------------
 # Step 3: Upload root files (exclude assets)
 # -------------------------------
-echo "Uploading root files..."
+echo "📂 Uploading root files (excluding assets) to $REMOTE_ROOT_DIR ..."
 
 lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
 set ftp:passive-mode on
@@ -81,12 +92,12 @@ EOF
 # -------------------------------
 # Server
 # -------------------------------
-echo "Uploading server files"
+echo "⚙️ Preparing to upload server files..."
 
 # -------------------------------
 # Step 4: Delete remote api dir
 # -------------------------------
-echo "Deleting server files..."
+echo "🗑️ Clearing remote server directory: $REMOTE_SERVER_DIR ..."
 
 lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
 set ftp:passive-mode on
@@ -96,10 +107,24 @@ glob -a rm -r *
 bye
 EOF
 
+echo "🏗️ Building backend files..."
+
+# Remove everything inside build
+rm -rf ./build/*
+
+# Copy all files from api to build
+cp -r ./api/. ./build/
+
+find build -type f -name "*.php" | while read -r file; do
+  echo "📄 Processing PHP file: $file"
+  run_sed "s|GEMINI_API_KEY|$GEMINI_API_KEY|g" "$file"
+  run_sed "s|\"API_VERSION\"|\"$API_VERSION\"|g" "$file"
+done
+
 # -------------------------------
 # Step 5: Upload from dist to remote
 # -------------------------------
-echo "Uploading server files..."
+echo "🚀 Uploading server files from ./build to $REMOTE_SERVER_DIR ..."
 
 lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
 set ftp:passive-mode on
@@ -110,9 +135,9 @@ mirror -R \
   --parallel=5 \
   --verbose \
   --exclude-glob "*.sh" \
-  ./api $REMOTE_SERVER_DIR
+  ./build $REMOTE_SERVER_DIR
 
 bye
 EOF
 
-echo "All uploads completed."
+echo "🎉 All deployments completed successfully!"
