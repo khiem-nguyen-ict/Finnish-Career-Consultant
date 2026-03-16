@@ -1,5 +1,6 @@
 <?php
-session_start();
+require 'dummy-gemini.php';
+require 'utils.php';
 
 $allowed_origins = [
     "http://localhost:3014",
@@ -8,6 +9,8 @@ $allowed_origins = [
 
 // Get the Origin of the request
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$test_mode = $_GET["test"] ?? 0;
+$debug = "";
 
 // Check if origin is allowed
 if (in_array($origin, $allowed_origins)) {
@@ -30,6 +33,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
+$session_time_out = $test_mode ? 600 : 1800;
+$session_idle_reset_time = $test_mode ? 60 : 600;
+
+session_set_cookie_params([
+    'samesite' => 'None',
+    'secure'   => true,
+    'httponly' => true,
+]);
+ini_set('session.gc_maxlifetime', $session_time_out);
+session_start();
+
+if (isset($_SESSION['last_active']) && (time() - $_SESSION['last_active']) > $session_idle_reset_time) {
+    $_SESSION = [];
+}
+$_SESSION['last_active'] = time();
+
 $API_KEY = "GEMINI_API_KEY";
 $MODEL = "gemini-3-flash-preview";
 $API_VERSION = "API_VERSION"; //ENV variable
@@ -37,43 +56,6 @@ $API_VERSION = "API_VERSION"; //ENV variable
 if (isset($_POST['reset']) && $_POST['reset'] == 1) {
     // Fully clear PHP session
     $_SESSION = [];
-
-    // Destroy session cookie
-    if (ini_get("session.use_cookies")) {
-        $params = session_get_cookie_params();
-        setcookie(
-            session_name(),
-            '',
-            time() - 42000,
-            $params["path"],
-            $params["domain"],
-            $params["secure"],
-            $params["httponly"]
-        );
-    }
-
-    // Destroy the session itself
-    session_destroy();
-
-    // Start a fresh new session
-    session_start();
-
-    // Initialize empty session variables
-    $_SESSION["phaseState"] = [
-        "current" => 1,
-        "jdProvided" => false,
-        "motivationAnswered" => false,
-        "cvProvided" => false,
-        "coverLetterDone" => false
-    ];
-    $_SESSION["chatHistory"] = [];      // EMPTY chatHistory
-    $_SESSION["pinnedContext"] = "";    // EMPTY pinnedContext
-
-    echo json_encode([
-        "version" => $API_VERSION,
-        "phase" => $_SESSION["phaseState"]["current"],
-        "response" => "✅ Session and Gemini context have been fully reset."
-    ]);
     exit;
 }
 
@@ -99,32 +81,47 @@ $SYSTEM_INSTRUCTION = file_get_contents("system_instruction.txt");
 
 function detectPhaseAdvance($response, &$state)
 {
+    global $debug;
+    $debug .= "Now in phase " . $state["current"] . ", input = " . substr($response, 0, 24) . "... ";
     switch ($state["current"]) {
         case 1:
+            $debug .= "Check form json_branding...";
             if (strpos($response, "json_branding") !== false) {
+                $debug .= "Found";
                 $state["jdProvided"] = true;
                 return 2;
             }
             break;
         case 2:
+            $debug .= "Check form json_stage_motivation...";
             if (strpos($response, "json_stage_motivation") !== false) {
+                $debug .= "Found";
                 $state["motivationAnswered"] = true;
                 return 3;
             }
             break;
         case 3:
+            $debug .= "Check form json_cv...";
             if (strpos($response, "json_cv") !== false) {
+                $debug .= "Found";
                 $state["cvProvided"] = true;
                 return 4;
             }
             break;
         case 4:
+            $debug .= "Check form json_cover_letter...";
             if (strpos($response, "json_cover_letter") !== false) {
+                $debug .= "Found";
                 $state["coverLetterDone"] = true;
                 return 5;
             }
             break;
+        default:
+            return 5;
+            $debug .= "Undefined state case.";
+            break;
     }
+    $debug .= "==> Not found!";
     return $state["current"];
 }
 
@@ -196,13 +193,19 @@ $chatHistory[] = [
     ]
 ];
 
-$response = callGemini($chatHistory, $SYSTEM_INSTRUCTION, $API_KEY, $MODEL);
-
 $text = "";
 
-if (isset($response["candidates"][0]["content"]["parts"][0]["text"])) {
-    $text = $response["candidates"][0]["content"]["parts"][0]["text"];
+if ($test_mode == 1) {
+    $text = "(TEST MODE): " . callDummyGemini($chatHistory, $phaseState["current"]);
+} else {
+    $response = callGemini($chatHistory, $SYSTEM_INSTRUCTION, $API_KEY, $MODEL);
+    if (isset($response["candidates"][0]["content"]["parts"][0]["text"])) {
+        $text = $response["candidates"][0]["content"]["parts"][0]["text"];
+    }
 }
+
+// Make sure no AI generated characters here
+$text = humanize_ai_text_pro_v2($text);
 
 $chatHistory[] = [
     "role" => "model",
@@ -225,7 +228,7 @@ if (
 }
 
 echo json_encode([
-    "version" => $API_VERSION,
+    "version" => $API_VERSION . ($test_mode == 1 ? " (TEST)" : ""),
     "phase" => [
         /*
         current: Phase;
@@ -240,6 +243,10 @@ echo json_encode([
         "cvProvided" => $phaseState["cvProvided"],
         "coverLetterDone" => $phaseState["coverLetterDone"],
     ],
-    //"history" => $chatHistory,
+    "debug" => $debug,
     "response" => $text
 ]);
+
+if ($test_mode == 1 && $text === "RESET-TO-RE-TEST") {
+    $_SESSION = [];
+}

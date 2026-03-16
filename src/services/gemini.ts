@@ -39,7 +39,8 @@ export async function sendMessage(message: string): Promise<string> {
     return fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "message=" + encodeURIComponent(message)
+        body: "message=" + encodeURIComponent(message),
+        credentials: "include",
     })
         .then(res => {
             if (!res.ok) {
@@ -74,7 +75,8 @@ export async function resetSession(): Promise<void> {
         const res = await fetch(API_URL, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({ reset: "1" }).toString()
+            body: new URLSearchParams({ reset: "1" }).toString(),
+            credentials: "include",
         });
 
         if (!res.ok) {

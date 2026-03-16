@@ -1,5 +1,9 @@
 # .htaccess
 
 <FilesMatch "\.txt$">
-    Require all denied
+Require all denied
 </FilesMatch>
+
+<IfModule mod_security2.c>
+SecRuleEngine Off
+</IfModule>
