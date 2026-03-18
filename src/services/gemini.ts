@@ -51,7 +51,6 @@ export async function sendMessage(message: string): Promise<string> {
         .then(data => {
             // Update phaseState properties instead of reassigning the constant
             if (data.phase) {
-                console.log("DATA: ", data);
                 phaseState.current = data.phase.current;
                 phaseState.jdProvided = data.phase.jdProvided;
                 phaseState.motivationAnswered = data.phase.motivationAnswered;

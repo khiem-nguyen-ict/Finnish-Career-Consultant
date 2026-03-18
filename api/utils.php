@@ -1,7 +1,7 @@
 <?php
 function humanize_ai_text_pro_v2(string $text): string
 {
-    if(!$text) return "";
+    if (!$text) return "";
     // 1. Unicode normalization
     if (class_exists('Normalizer')) {
         $text = Normalizer::normalize($text, Normalizer::FORM_KC);
@@ -12,10 +12,19 @@ function humanize_ai_text_pro_v2(string $text): string
 
     // 3. Clean quotes, dash, ellipsis, bullets
     $text = strtr($text, [
-        "“" => '"', "”" => '"', "‘" => "'", "’" => "'",
+        "“" => '"',
+        "”" => '"',
+        "‘" => "'",
+        "’" => "'",
         "…" => "...",
-        "–" => "-", "—" => "-", "―" => "-", "−" => "-",
-        "•" => "-", "◦" => "-", "▪" => "-", "●" => "-"
+        "–" => "-",
+        "—" => "-",
+        "―" => "-",
+        "−" => "-",
+        "•" => "-",
+        "◦" => "-",
+        "▪" => "-",
+        "●" => "-"
     ]);
 
     // 4. AI → Human phrase map (extendable)
@@ -82,11 +91,11 @@ function humanize_ai_text_pro_v2(string $text): string
     // 5. Replace phrases with case preservation
     foreach ($map as $ai => $human) {
         $pattern = '/\b' . preg_quote($ai, '/') . '\b/i';
-        $text = preg_replace_callback($pattern, function($matches) use ($human) {
+        $text = preg_replace_callback($pattern, function ($matches) use ($human) {
             $orig = $matches[0];
             if ($human === '') return '';
-            if (mb_strtoupper($orig,'UTF-8') === $orig) return mb_strtoupper($human,'UTF-8');
-            if (ucfirst(mb_strtolower($orig,'UTF-8')) === $orig) return ucfirst($human);
+            if (mb_strtoupper($orig, 'UTF-8') === $orig) return mb_strtoupper($human, 'UTF-8');
+            if (ucfirst(mb_strtolower($orig, 'UTF-8')) === $orig) return ucfirst($human);
             return $human;
         }, $text);
     }
@@ -95,13 +104,13 @@ function humanize_ai_text_pro_v2(string $text): string
     $text = preg_replace('/\b(also|note that|remember|this way|often)\b(?:\s+\1)+/i', '$1', $text);
 
     // 8. Rewrite AI passive voice in sentences
-    $text = preg_replace_callback('/\b(is|was|were|are) (\w+ed)\b/i', function($m){
+    $text = preg_replace_callback('/\b(is|was|were|are) (\w+ed)\b/i', function ($m) {
         return $m[2]; // e.g., "is recommended" → "recommend"
     }, $text);
 
 
     return  trim($text);
-    
+
     // // 6. Break long sentences into shorter ones
     // $text = preg_replace_callback('/([^.!?]{100,})([.!?])/u', function($m) {
     //     $sentence = trim($m[1]);
@@ -110,8 +119,8 @@ function humanize_ai_text_pro_v2(string $text): string
     //     return implode('. ', $parts) . $m[2];
     // }, $text);
 
-    
-    
+
+
 
     // // 9. Normalize spacing and paragraphs
     // $text = preg_replace('/[ \t]+/', ' ', $text);
@@ -119,4 +128,90 @@ function humanize_ai_text_pro_v2(string $text): string
     // $text = preg_replace('/\n{2,}/', "\n\n", $text);
 
     // return trim($text);
+}
+
+$SYSTEM_INSTRUCTION = file_get_contents("system_instruction.txt");
+
+function detectPhaseAdvance($response, &$state)
+{
+    switch ($state["current"]) {
+        case 1:
+            if (strpos($response, "json_branding") !== false) {
+                $state["jdProvided"] = true;
+                return 2;
+            }
+            break;
+        case 2:
+            if (strpos($response, "json_stage_motivation") !== false) {
+                $state["motivationAnswered"] = true;
+                return 3;
+            }
+            break;
+        case 3:
+            if (strpos($response, "json_cv") !== false) {
+                $state["cvProvided"] = true;
+                return 4;
+            }
+            break;
+        case 4:
+            if (strpos($response, "json_cover_letter") !== false) {
+                $state["coverLetterDone"] = true;
+                return 5;
+            }
+            break;
+        default:
+            return 5;
+            break;
+    }
+    return $state["current"];
+}
+
+function buildPhaseMessage($userMessage, $state)
+{
+    $phaseHints = [
+        1 => "Do NOT proceed to Phase 2 until you have output the json_branding code block.",
+        2 => "Do NOT proceed to Phase 3 until you have output the json_questions block AND the user has explicitly answered all questions.",
+        3 => "Do NOT proceed to Phase 4 until you have output the json_cv code block.",
+        4 => "Do NOT proceed to Phase 5 until you have output the json_cover_letter code block.",
+        5 => "You are in the final phase. Confirm all outputs are complete."
+    ];
+    $context = trim($_SESSION["pinnedContext"]);
+    $contextBlock = "";
+    if ($context !== "") {
+        $contextBlock = "[KEY CONTEXT FROM EARLIER PHASES:\n" . $context . "]\n\n";
+    }
+    return
+        "[SYSTEM PHASE CONTROL: You are currently in PHASE " . $state["current"] . ". " .
+        $phaseHints[$state["current"]] .
+        " Respond only within the scope of Phase " . $state["current"] . ".]\n\n" .
+        $contextBlock .
+        "USER: " . $userMessage;
+}
+
+function callGemini($contents, $systemInstruction, $apiKey, $model)
+{
+    $url = "https://generativelanguage.googleapis.com/v1beta/models/" . $model . ":generateContent?key=" . $apiKey;
+
+    $payload = [
+        "contents" => $contents,
+        "systemInstruction" => [
+            "parts" => [
+                ["text" => $systemInstruction]
+            ]
+        ]
+    ];
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ["Content-Type: application/json"],
+        CURLOPT_POSTFIELDS => json_encode($payload)
+    ]);
+    $curl_response = curl_exec($ch);
+    $response = json_decode($curl_response, true);
+
+    if (isset($response["candidates"][0]["content"]["parts"][0]["text"])) {
+        return $response["candidates"][0]["content"]["parts"][0]["text"];
+    }
+    return "";
 }

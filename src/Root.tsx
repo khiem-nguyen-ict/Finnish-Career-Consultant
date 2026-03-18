@@ -10,17 +10,16 @@ export default function Root() {
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
+        
       // Security: only accept messages from same origin
       if (event.origin !== window.location.origin) return;
-      if (event.data?.type !== "CV_TAILOR_TRANSFER") return;
 
-      const payload = event.data.payload as string;
-      if (!payload?.trim()) return;
+      if (event.data?.type !== "OPEN_CV_TAILOR") return;
 
-      let data = null;
+      const data = event.data.payload.payload;
+      console.log(data);
 
       try {
-        data = JSON.parse(payload);
         if (
           data.jobDescription &&
           data.jobDescription.aboutCompany &&
