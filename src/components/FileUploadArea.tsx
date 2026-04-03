@@ -92,7 +92,7 @@ export function FileUploadArea({
         ref={fileInputRef}
         className="hidden"
         onChange={onFileChange}
-        accept=".txt,.md"
+        accept=".txt,.md,.json"
       />
       <div
         className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto transition-colors ${
@@ -105,7 +105,7 @@ export function FileUploadArea({
         <p className="text-base font-semibold">Drop your CV here</p>
         <p className="text-xs text-black/40 mt-1">or click to browse from your computer</p>
         <p className="text-[10px] text-black/30 mt-4 uppercase tracking-widest font-bold">
-          Supports .txt, .md
+          Supports .txt, .md, .json
         </p>
       </div>
     </motion.div>

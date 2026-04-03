@@ -13,6 +13,14 @@ import { downloadPDF } from "./utils/downloadPDF";
 import { useScrollToBottom } from "./hooks/useScrollToBottom";
 import { useFileUpload } from "./hooks/useFileUpload";
 
+// Service
+import {
+  sendMessage,
+  getCurrentPhase,
+  markMotivationAnswered,
+  resetSession,
+} from "./services/gemini";
+
 // Components
 import { ProgressTracker } from "./components/ProgressTracker";
 import { ChatMessage } from "./components/ChatMessage";
@@ -23,13 +31,6 @@ import { BrandingPanel } from "./components/BrandingPanel";
 import { InfoCards } from "./components/InfoCards";
 import { PrintableCV } from "./components/PrintableCV";
 import { PrintableCoverLetter } from "./components/PrintableCoverLetter";
-
-// Service
-import {
-  sendMessage,
-  getCurrentPhase,
-  markMotivationAnswered,
-} from "./services/gemini";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface AppProps {
@@ -81,51 +82,62 @@ export default function App({ initialPayload }: AppProps) {
   const cvPrintRef = useRef<HTMLDivElement>(null);
   const clPrintRef = useRef<HTMLDivElement>(null);
 
-  function jsonToIndentedText(obj: any, indent: number = 0): string {
-    let result = "";
-    const indentStr = "    ".repeat(indent);
+   function jsonToIndentedText(obj: any, indent: number = 0): string {
+     let result = "";
+     const indentStr = "    ".repeat(indent);
 
-    for (const [key, value] of Object.entries(obj)) {
-      if (value === null || value === undefined) {
-        result += `${indentStr}${key}: ${value}\n`;
-      } else if (Array.isArray(value)) {
-        if (value.length === 0) {
-          result += `${indentStr}${key}: []\n`;
-        } else if (typeof value[0] === "object" && value[0] !== null) {
-          // Array of objects - display each item with index
-          result += `${indentStr}${key}:\n`;
-          value.forEach((item, index) => {
-            result += `${indentStr}    [${index}]:\n`;
-            result += jsonToIndentedText(item, indent + 2);
-          });
-        } else {
-          // Array of primitives - inline format
-          result += `${indentStr}${key}: [${value.join(", ")}]\n`;
-        }
-      } else if (typeof value === "object") {
-        // Nested object
-        result += `${indentStr}${key}:\n`;
-        result += jsonToIndentedText(value, indent + 1);
-      } else {
-        // Primitive value
-        result += `${indentStr}${key}: ${value}\n`;
-      }
-    }
+     for (const [key, value] of Object.entries(obj)) {
+       if (value === null || value === undefined) {
+         result += `${indentStr}${key}: ${value}\n`;
+       } else if (Array.isArray(value)) {
+         if (value.length === 0) {
+           result += `${indentStr}${key}: []\n`;
+         } else if (typeof value[0] === "object" && value[0] !== null) {
+           // Array of objects - display each item with index
+           result += `${indentStr}${key}:\n`;
+           value.forEach((item, index) => {
+             result += `${indentStr}    [${index}]:\n`;
+             result += jsonToIndentedText(item, indent + 2);
+           });
+         } else {
+           // Array of primitives - inline format
+           result += `${indentStr}${key}: [${value.join(", ")}]\n`;
+         }
+       } else if (typeof value === "object") {
+         // Nested object
+         result += `${indentStr}${key}:\n`;
+         result += jsonToIndentedText(value, indent + 1);
+       } else {
+         // Primitive value
+         result += `${indentStr}${key}: ${value}\n`;
+       }
+     }
 
-    return result;
-  }
+     return result;
+   }
 
-  // ─── Initial greeting ────────────────────────────────────────────────────────
+   function collectJobDescription(data: any): string {
+     if (!data?.jobDescription) return "";
 
+     return Object.entries(data.jobDescription)
+       .map(([key, value]) => `${key}: ${value}`)
+       .join("\n\n");
+   }
+
+  // ─── App initialization: reset session then load greeting ───────────────────────
   const didStart = useRef(false);
 
   useEffect(() => {
     if (didStart.current) return;
     didStart.current = true;
 
-    const startApp = async () => {
-      setIsLoading(true);
+    const initializeApp = async () => {
       try {
+        // Reset session first
+        await resetSession();
+
+        // Then load greeting
+        setIsLoading(true);
         console.log("useEffect -> call sendMessage");
         const greeting = await sendMessage(
           "Start Phase 1. Greet me and request the necessary information (JD, website, LinkedIn, position).",
@@ -142,16 +154,9 @@ export default function App({ initialPayload }: AppProps) {
         setIsLoading(false);
       }
     };
-    startApp();
+
+    initializeApp();
   }, []);
-
-  function collectJobDescription(data: any): string {
-    if (!data?.jobDescription) return "";
-
-    return Object.entries(data.jobDescription)
-      .map(([key, value]) => `${key}: ${value}`)
-      .join("\n\n");
-  }
 
   // ─── Fire initialPayload once greeting finishes loading ───────────────────────
   useEffect(() => {

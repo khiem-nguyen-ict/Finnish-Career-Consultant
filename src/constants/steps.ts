@@ -6,5 +6,5 @@ export const STEPS: Step[] = [
   { id: 2, name: "Motivation",   icon: Briefcase },
   { id: 3, name: "CV Tailoring", icon: FileText },
   { id: 4, name: "Cover Letter", icon: GraduationCap },
-  { id: 5, name: "Branding",     icon: Layout },
+  { id: 5, name: "Ready",     icon: Layout },
 ];
