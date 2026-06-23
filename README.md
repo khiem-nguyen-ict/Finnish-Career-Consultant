@@ -136,7 +136,7 @@ This project is bootstrapped with Kilo. For contribution guidelines, please refe
 
 ## License
 
-This project is proprietary. All rights reserved.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ---
 
